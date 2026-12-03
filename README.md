@@ -27,17 +27,49 @@ The second streams a full game as a spectator. The third starts a new game from
 Player 7's perspective. The seed controls
 the roster, game effects and bidding ties. Live model replies can vary.
 
-Every game writes its own UTF-8 transcript under `logs/game-*.log` in the
-working directory and prints the path at startup. The file records the seed,
-models by seat, and each spectator event as it happens. Dashed headings mark
+Every full game prints its results directory at startup.
+
+```text
+results/game-<timestamp>-<unique-id>/
+  spectator.log
+  players/player-01.log ... player-15.log
+  stats.json
+```
+
+The spectator transcript records the seed, models by seat and each spectator
+event as it happens. The player transcripts contain only events visible to
+their seat, including anonymous chat and permitted whispers. Dashed headings mark
 each day and night. Audience labels identify public events and private
 recipients. The spectator transcript lists living seats and their roles at
 setup and each dawn. Agents get the current seat numbers in `living_seats`.
 A completed game ends with its outcome and winning seats.
 
-With `--player`, the terminal shows that player's view and the file still
-contains the full spectator transcript, including whispers and role assignments.
-Redirect stdout to save the player view separately.
+With `--player`, the terminal also streams that seat's view. All transcripts
+are flushed during play and can be replayed with `python -m sim.logs PATH`.
+
+`stats.json` contains the seed, run status, a game-wide `summary`, and `players`
+keyed by seat. It records the engine outcome, winning seats and unique winning
+models, original and final roles, and when and how each player died. The
+winning faction describes the primary outcome. Winning seats also include
+individual winners such as a Jester. A draw has a null winning faction.
+
+- `days_started` includes the opening day and the final dawn. `nights_started`
+  counts nights actually entered. `agent_invocations` counts attempted agent
+  calls and `turns` counts validated decisions returned.
+- `model_replies` includes tool follow-ups in returned agent conversations.
+  Token totals sum the provider metadata on `replies_with_usage` replies.
+- `chats` and `chats_by_channel` count delivered player messages. Each whisper
+  counts once. Explicit passes and rejected messages have separate counts.
+- `teammate_whispers` counts whispers sent within Town or within Mafia.
+  `nominations_with_teammate` counts a player's valid nominations where another
+  teammate chose the same target on that ballot. Nominations and verdict counts
+  give each voter one observation, including the Mayor.
+- `graveyard_reveals` compares the published role at death to the actual role.
+  `deaths_by_cause` counts each distinct cause in a simultaneous death.
+
+A full run starts with status `running` and writes `completed` at the end.
+If it exits on an exception or keyboard interrupt, it writes `incomplete`
+with the counts so far. The smoke test exercises one turn separately.
 
 Chat lines have colored channel labels. In official notices, **guilty** and
 deaths appear red, **innocent** and acquittals green, and **abstain** and the

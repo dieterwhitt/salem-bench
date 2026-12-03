@@ -83,7 +83,7 @@ class Loop:
 
     def __init__(self, game: Game, decide: Callable[[Turn], Awaitable[Response]]):
         self.game = game
-        self.decide = decide # live or scripted agent entry point
+        self._decide = decide # live or scripted agent entry point
         # a player in overlapping rooms takes one chat turn at a time
         self.chat_locks: dict[int, asyncio.Lock] = {
             s: asyncio.Lock() for s in game.players}
@@ -94,10 +94,18 @@ class Loop:
         g = self.game
         return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [])
 
+    async def decide(self, turn: Turn) -> Response:
+        """Count each attempted invocation and each validated decision."""
+        counts = self.game.stats.seats[turn.seat].counts
+        counts.agent_invocations += 1
+        reply = turn.schema.model_validate(await self._decide(turn))
+        counts.turns += 1
+        return reply
+
     async def ask(self, turns: list[Turn]) -> dict[int, Response]:
         """Collect simultaneous choices in stable seat order."""
         replies = await run_parallel(self.decide(t) for t in turns)
-        return {t.seat: t.schema.model_validate(r) for t, r in zip(turns, replies)}
+        return {t.seat: r for t, r in zip(turns, replies)}
 
     def whisper_targets(self, room: Room, sender: int) -> list[int]:
         """List legal whisper recipients for both the prompt and delivery."""
@@ -109,23 +117,32 @@ class Loop:
     def deliver(self, room: Room, s: int, line: Speech) -> None:
         """Enforce the channel and message limit before publishing any text."""
         g = self.game
+        counts = g.stats.seats[s].counts
         if line.kind == "pass":
+            counts.chat_passes += 1
             return
         if not line.text.strip() or len(line.text) > g.settings.message_char_limit:
+            counts.rejected_chats += 1
             g.emit("Message rejected: empty or above message_char_limit.", {s})
             return
         if line.kind == "whisper":
             dest = line.recipient
             if dest not in self.whisper_targets(room, s):
+                counts.rejected_chats += 1
                 g.emit("Whisper unavailable.", {s})
                 return
             readers = {n for n in g.living if isinstance(g[n].role, Blackmailer)}
             g.emit(f"Player {s} whispered to Player {dest}.")
             g.emit(f"Player {s} to Player {dest}: ", readers | {s, dest},
                    content=line.text, channel="Whisper")
+            g.stats.chat(s, "Whisper", dest)
         elif room.floor is None or s == room.floor:
             g.emit("", room.audience, content=line.text, speaker=s,
                    alias=room.aliases.get(s), channel=room.name)
+            g.stats.chat(s, room.name)
+        else:
+            # only the defendant has the public floor
+            counts.rejected_chats += 1
 
     async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
         """Bid from one shared instant, then speak with freshly updated views."""
@@ -139,7 +156,7 @@ class Loop:
                 turn = self.turn(s, Bid, instruction, player_tools(g, s, not night))
                 # let the other available bidders take snapshots before tools run
                 reply = await asyncio.ensure_future(self.decide(turn))
-                return Bid.model_validate(reply).bid
+                return reply.bid
 
         # draw ties before waiting so reply timing cannot change the seeded order
         orders: list[list[int]] = [room.speakers.copy() for _ in range(cycles)]
@@ -158,7 +175,7 @@ class Loop:
                                      message_char_limit=g.settings.message_char_limit)
                 async with self.chat_locks[s]:
                     turn = self.turn(s, Speech, instruction)
-                    line = Speech.model_validate(await self.decide(turn))
+                    line = await self.decide(turn)
                     self.deliver(room, s, line)
 
     async def day_chat(self, phase: str, floor: int | None = None) -> None:
@@ -179,14 +196,18 @@ class Loop:
             votes = await self.ask([self.turn(s, Target, prompt("nomination"))
                                     for s in g.living])
             totals: Counter[int] = Counter()
+            ballot: dict[int, int] = {}
             for s, vote in votes.items():
                 if vote.target in g.living and vote.target != s:
+                    ballot[s] = vote.target
                     totals[vote.target] += 3 if g.revealed_mayor(s) else 1
                     g.emit(f"Player {s} nominated Player {vote.target}.")
+            g.stats.nominations(ballot)
             eligible = [s for s in totals if totals[s] > len(g.living) // 2]
             if not eligible:
                 return
             defendant = max(eligible, key=totals.get)
+            g.stats.seats[defendant].counts.times_on_trial += 1
             g.emit(f"Player {defendant} is on trial.")
             if g[defendant].silenced:
                 g.emit("I am blackmailed.", speaker=defendant)
@@ -199,6 +220,7 @@ class Loop:
                                        for s in voters])
             counts: Counter[str] = Counter()
             for s, verdict in verdicts.items():
+                g.stats.seats[s].verdicts[verdict.vote] += 1
                 counts[verdict.vote] += 3 if g.revealed_mayor(s) else 1
                 g.emit(f"Player {s} voted {verdict.vote}.")
             if counts["guilty"] <= counts["innocent"]:
@@ -340,5 +362,7 @@ class Loop:
                    result in {p.role.faction, p.role.name} or
                    (p.alive and p.role.name == "Witch" and result not in {"Draw", "Town"})]
         g.phase = "end"
+        g.stats.outcome = result
+        g.stats.winning_seats = winners
         g.emit(f"{result}. Winning seats: {winners}.")
         return result

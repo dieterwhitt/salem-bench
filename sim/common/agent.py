@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ToolStrategy
+from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from langsmith import Client, tracing_context
 
@@ -12,6 +13,7 @@ from sim.common.actions import Response
 from sim.common.loop import Turn
 from sim.common.prompts import system_prompt
 from sim.common.settings import Connection, LangSmith, required_secret, secret_values
+from sim.common.stats import GameStats
 
 
 @contextmanager
@@ -36,7 +38,9 @@ def agent_tracing(settings: LangSmith) -> Iterator[None]:
 class Agents:
     """Run independent LangChain turns on the configured model connections."""
 
-    def __init__(self, connections: dict[str, Connection]):
+    def __init__(self, connections: dict[str, Connection],
+                 stats: GameStats | None = None):
+        self.stats = stats # optional per-seat provider usage for a game report
         self.models = { # shared clients, with a new conversation for each turn
             name: ChatOpenAI(model=name,
                              base_url=profile.base_url.get_secret_value(),
@@ -53,4 +57,13 @@ class Agents:
         result = await agent.ainvoke({"messages": [{"role": "user",
                                                     "content": message}]},
                                      config={"recursion_limit": 12})
+        if self.stats is not None:
+            counts = self.stats.seats[turn.seat].counts
+            for reply in result["messages"]:
+                if isinstance(reply, AIMessage):
+                    counts.model_replies += 1
+                    if usage := reply.usage_metadata:
+                        counts.replies_with_usage += 1
+                        counts.input_tokens += usage["input_tokens"]
+                        counts.output_tokens += usage["output_tokens"]
         return result["structured_response"]

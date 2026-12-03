@@ -234,6 +234,6 @@ class Night:
                 role, will = forge.role, forge.will
             if seat in self.bloody:
                 will = ""
-            game.death(seat, ", ".join(dict.fromkeys(causes)), role, will)
+            game.death(seat, causes, role, will)
         game.succession(deaths.keys())
         game.show_living()

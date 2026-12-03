@@ -74,17 +74,22 @@ class NightTests(unittest.TestCase):
 
     def test_janitor_and_forgery_views(self):
         for deceiver in (Janitor, Forger):
-            game = board(deceiver, Mafioso, Investigator, Doctor)
+            game = board(deceiver, Mafioso, Investigator, Doctor, SerialKiller)
             game[3].will, game[3].scratch = "original", "SECRET"
             action = (Forge(target=3, role="Witch", will="forged")
                       if deceiver is Forger else Target(target=3))
-            Night(game, {1: action, 2: Target(target=3)}).run()
+            Night(game, {1: action, 2: Target(target=3), 5: Stab(target=3)}).run()
             self.assertEqual(game[3].graveyard_role,
                              "Witch" if deceiver is Forger else "Cleaned")
             self.assertNotIn("original", game.context(4))
             self.assertNotIn("SECRET", game.context(4))
             self.assertIn("forged" if deceiver is Forger else "original",
                           game.context(1))
+            summary = game.stats.report(1, "running")["summary"]
+            self.assertEqual(summary["deaths_by_cause"], {"Mafia": 1,
+                                                         "Serial Killer": 1})
+            reveal = "incorrect" if deceiver is Forger else "hidden"
+            self.assertEqual(summary["graveyard_reveals"], {reveal: 1})
 
     def test_witch_steals_result_and_veteran_hits_all_visitors(self):
         game = board(Witch, Sheriff, Mafioso, Veteran)

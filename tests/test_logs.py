@@ -2,6 +2,7 @@
 # 12/03/2026
 import argparse
 import io
+import json
 import os
 import re
 import sys
@@ -66,8 +67,12 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("\x1b[1;31mguilty", terminal_line(line))
 
     async def test_each_game_keeps_its_full_transcript(self):
+        calls = 0
+
         async def decide(turn):
             """Have the jailor select a prisoner and let other decisions pass."""
+            nonlocal calls
+            calls += 1
             for tool in turn.tools:
                 if tool.__name__ == "jail":
                     tool(2 if turn.seat == 1 else 1)
@@ -84,8 +89,8 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 agents.return_value.decide = decide
                 with redirect_stdout(io.StringIO()) as spectator:
                     await run(args)
-                first = next(Path("logs").glob("*.log"))
-                transcript = first.read_text()
+                first = next(Path("results").iterdir())
+                transcript = (first / "spectator.log").read_text()
                 self.assertTrue(transcript.endswith(spectator.getvalue()))
                 self.assertIn("Seed: 1\n", transcript)
                 self.assertIn("gpt-6.2-sol", transcript)
@@ -96,14 +101,59 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRegex(transcript, r"\[1 night\] \[to Player [12]\] "
                                              "You are in jail tonight")
                 self.assertIn("Winning seats:", transcript)
+                report = json.loads((first / "stats.json").read_text())
+                self.assertEqual(report["status"], "completed")
+                self.assertEqual(report["seed"], 1)
+                self.assertEqual(report["summary"]["agent_invocations"], calls)
+                self.assertEqual(report["summary"]["turns"], calls)
+                self.assertEqual(report["summary"]["outcome"], "Draw")
+                self.assertIsNone(report["summary"]["winning_faction"])
+                self.assertEqual(len(report["players"]), 15)
+                self.assertEqual(calls, sum(p["turns"] for p in
+                                            report["players"].values()))
 
                 args.player = 4
                 with redirect_stdout(io.StringIO()) as player:
                     await run(args)
-                logs = list(Path("logs").glob("*.log"))
-                self.assertEqual(len(logs), 2)
-                for path in logs:
-                    self.assertEqual(path.read_text(), transcript)
+                runs = list(Path("results").iterdir())
+                self.assertEqual(len(runs), 2)
+                for path in runs:
+                    self.assertEqual((path / "spectator.log").read_text(), transcript)
                     self.assertIn(path.name, status.getvalue())
+                    povs = sorted((path / "players").glob("*.log"))
+                    self.assertEqual(len(povs), 15)
+                    for seat, pov in enumerate(povs, 1):
+                        view = pov.read_text()
+                        self.assertEqual(pov.name, f"player-{seat:02}.log")
+                        self.assertIn(f"Player {seat} was assigned ", view)
+                        self.assertEqual(view.count(" was assigned "), 1)
+                        self.assertNotIn("Models by seat:", view)
+                        self.assertNotIn("Seed:", view)
+                    self.assertEqual((path / "players/player-04.log").read_text(),
+                                     player.getvalue())
                 self.assertNotIn("You are in jail tonight", player.getvalue())
                 self.assertNotIn("Alive (", player.getvalue())
+
+    async def test_failed_game_writes_partial_stats_and_transcripts(self):
+        async def fail(turn):
+            """Simulate a failed agent request on the first bid."""
+            raise RuntimeError("provider failed")
+
+        args = argparse.Namespace(config=Path("config.yaml"), seed=1,
+                                  player=None, smoke_test=False)
+        with TemporaryDirectory() as directory, chdir(directory):
+            args.config.write_text("{}\n")
+            with (patch("sim.main.load_connections", return_value={}),
+                  patch("sim.main.Agents") as agents, redirect_stderr(io.StringIO()),
+                  redirect_stdout(io.StringIO())):
+                agents.return_value.decide = fail
+                with self.assertRaisesRegex(RuntimeError, "provider failed"):
+                    await run(args)
+            path = next(Path("results").iterdir())
+            report = json.loads((path / "stats.json").read_text())
+            self.assertEqual(report["status"], "incomplete")
+            self.assertIsNone(report["summary"]["outcome"])
+            self.assertGreater(report["summary"]["agent_invocations"], 0)
+            self.assertEqual(report["summary"]["turns"], 0)
+            self.assertIsNone(report["players"]["1"]["won"])
+            self.assertTrue((path / "players/player-01.log").read_text())

@@ -11,6 +11,7 @@ from typing import Literal, NamedTuple
 from sim.common.prompts import prompt
 from sim.common.roster import Player
 from sim.common.settings import Settings
+from sim.common.stats import Death, GameStats
 from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
 
 
@@ -61,6 +62,7 @@ class Game:
     def __init__(self, players: dict[int, Player], settings: Settings, rng: Random,
                  on_event: Callable[[Event], None] | None = None):
         self.players = players # keyed by public seat number
+        self.stats = GameStats(players) # measurements for the results report
         self.settings = settings
         self.rng = rng # resolves draws and ties
         self.on_event = on_event # optional live transcript sink
@@ -106,6 +108,10 @@ class Game:
         """Mark every day and night in the transcript, including quiet periods."""
         if phase == "dawn":
             self.day += 1
+        if phase == "night":
+            self.stats.nights_started += 1
+        else:
+            self.stats.days_started += 1
         self.phase = phase
         period = "Night" if phase == "night" else "Day"
         self.emit(f"---------------- {period} {self.day} ----------------")
@@ -171,13 +177,18 @@ class Game:
                       board=json.dumps(board, ensure_ascii=False),
                       events="\n".join(events))
 
-    def death(self, seat: int, cause: str, graveyard_role: str, will: str) -> None:
+    def death(self, seat: int, cause: str | list[str], graveyard_role: str,
+              will: str) -> None:
         """Publish the supplied graveyard identity and permitted last will."""
         player = self[seat]
         player.alive = False
         player.graveyard_role = graveyard_role
+        causes: list[str] = ([cause] if isinstance(cause, str)
+                             else list(dict.fromkeys(cause)))
+        self.stats.seats[seat].death = Death(self.day, self.phase, causes)
         self.last_death_day = self.day if self.phase == "dawn" else self.day + 1
-        self.emit(f"Player {seat} died ({cause}). Role: {graveyard_role}.")
+        self.emit(f"Player {seat} died ({', '.join(causes)}). "
+                  f"Role: {graveyard_role}.")
         if will:
             self.emit(f"Player {seat}'s will: ", content=will)
 

@@ -4,11 +4,13 @@ import argparse
 import asyncio
 import json
 import sys
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 from random import Random
 from secrets import randbits
-from tempfile import NamedTemporaryFile
+from tempfile import mkdtemp
+from typing import TextIO
 
 if __package__ in (None, ""):
     # allow direct execution as well as python -m sim.main
@@ -38,7 +40,7 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
     seed = args.seed if args.seed is not None else randbits(63)
     rng = Random(seed)
     players = draw_roster(rng, settings.models)
-    agents = Agents(load_connections(settings.models))
+    connections = load_connections(settings.models)
 
     def display(event: Event) -> None:
         """Stream only entries visible from the selected perspective."""
@@ -46,6 +48,7 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
             print(terminal_line(line), flush=True)
 
     if args.smoke_test:
+        agents = Agents(connections)
         game = Game(players, settings, rng, display)
         loop = Loop(game, agents.decide)
         seat = args.player or 1
@@ -58,24 +61,43 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
         print(f"Live bid: {result.bid}. Scratch tool verified.")
         return
 
-    directory = Path("logs")
-    directory.mkdir(exist_ok=True)
+    root = Path("results")
+    root.mkdir(exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
-                            prefix=f"game-{stamp}-", suffix=".log",
-                            delete=False) as log:
-        print(f"Game log: {log.name}", file=sys.stderr, flush=True)
-        print(f"Seed: {seed}", file=log)
-        models = {seat: p.model for seat, p in players.items()}
-        print(f"Models by seat: {json.dumps(models)}", file=log)
+    directory = Path(mkdtemp(prefix=f"game-{stamp}-", dir=root))
+    print(f"Game results: {directory}", file=sys.stderr, flush=True)
+    (directory / "players").mkdir()
+    with ExitStack() as files:
+        def open_log(name: str) -> TextIO:
+            """Open one line-buffered transcript for the duration of the game."""
+            return files.enter_context((directory / name).open(
+                "x", encoding="utf-8", buffering=1))
+
+        spectator = open_log("spectator.log")
+        logs: dict[int | None, TextIO] = {None: spectator}
+        for seat in players:
+            logs[seat] = open_log(f"players/player-{seat:02}.log")
+        print(f"Seed: {seed}", file=spectator)
+        models: dict[int, str] = {seat: p.model for seat, p in players.items()}
+        print(f"Models by seat: {json.dumps(models)}", file=spectator)
 
         def record(event: Event) -> None:
-            """Persist each spectator event before streaming the selected view."""
-            print(event.render(None), file=log, flush=True)
+            """Write each view using the same visibility rules as the live game."""
+            for seat, log in logs.items():
+                if (line := event.render(seat)) is not None:
+                    print(line, file=log)
             display(event)
 
         game = Game(players, settings, rng, record)
-        await Loop(game, agents.decide).run()
+        stats_path = directory / "stats.json"
+        game.stats.save(stats_path, seed, "running")
+        status = "incomplete"
+        try:
+            agents = Agents(connections, game.stats)
+            await Loop(game, agents.decide).run()
+            status = "completed"
+        finally:
+            game.stats.save(stats_path, seed, status)
 
 
 def main() -> None:

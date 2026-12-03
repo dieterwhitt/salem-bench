@@ -35,3 +35,14 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 23. Shortened the private role assignment to `Your Role: <name>`. Verified that all 31 full cards appear in the shared system prompt and each private view goes straight from the current role name to the board.
 24. Made the setup and dawn survivor summaries spectator-only. Verified that player prompts get the current roster through `living_seats` without a second copy in their event history.
 25. Grouped consecutive matching event headers in each agent's visible history. A three-day offline comparison with the configured chat cycles used 24.3% fewer estimated prompt-text tokens across the same 804 turns.
+26. Added per-game result directories with spectator and player transcripts and JSON stats for outcomes, usage, votes, teammate whispers and deaths. All 31 offline tests passed. The live usage check requires a populated `MODEL_API_KEY`.
+
+## Future LLM game reviewer
+
+Use the saved transcripts to identify who claimed which role and when. For
+example, “Sheriff?” could be a question to another player, and “TI here” claims
+an alignment without naming a role. Account for quotations and retractions.
+Check factual accuracy against the speaker's role at that point in the spectator
+log. Assess bluff persuasiveness and coordination from what each listener could
+see, citing the exchange and any subsequent response or vote. Leave ambiguous
+claims unscored. Literal role-name matches are too narrow for scoring deception.
