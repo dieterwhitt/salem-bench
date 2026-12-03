@@ -29,8 +29,8 @@ Every game writes its own UTF-8 transcript under `logs/game-*.log` in the
 working directory and prints the path at startup. The file records the seed,
 models by seat, and each spectator event as it happens. Dashed headings mark
 each day and night. Audience labels identify public events and private
-recipients. Everyone sees the living seat numbers on day one and after each
-night's deaths. The spectator view adds each survivor's current role.
+recipients. The spectator transcript lists living seats and their roles at
+setup and each dawn. Agents get the current seat numbers in `living_seats`.
 A completed game ends with its outcome and winning seats.
 
 With `--player`, the terminal shows that player's view and the file still
@@ -111,7 +111,7 @@ Later speakers can see earlier messages they were allowed to hear.
 | Phase | Default cycles | Who gets to speak or act |
 | --- | ---: | --- |
 | Day 1 opening | 1 | The living can speak publicly or whisper, then the game goes to dusk. |
-| Dawn, Day 2 onward | 0 | The game announces deaths and lists the surviving seats for everyone. |
+| Dawn, Day 2 onward | 0 | The game announces deaths publicly and lists survivors for spectators. |
 | Discussion | 3 | The living can speak publicly or whisper. |
 | Voting | 2 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
 | Defense | 2 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |

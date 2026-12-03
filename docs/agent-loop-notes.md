@@ -33,3 +33,4 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 21. Removed the `Game:` prefix from spectator announcements and restored the matching log preview.
 22. Labeled the acting player's card with `Your Role:` on every turn and pointed to that heading from the shared role guide. Checked the private heading and public reference card for every eligible role.
 23. Shortened the private role assignment to `Your Role: <name>`. Verified that all 31 full cards appear in the shared system prompt and each private view goes straight from the current role name to the board.
+24. Made the setup and dawn survivor summaries spectator-only. Verified that player prompts get the current roster through `living_seats` without a second copy in their event history.

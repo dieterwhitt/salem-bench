@@ -7,7 +7,7 @@
 [3 night actions] [to Player 12] You were fatally attacked by Mafia.
 [4 dawn] [public] ---------------- Day 4 ----------------
 [4 dawn] [public] Player 12 (Lookout) died (Mafia). Role: Lookout.
-[4 dawn] [public] Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
+[4 dawn] [spectator only] Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
 [4 discussion] [public] Player 3 (Doctor) whispered to Player 1 (Jailor).
 [4 discussion] [to Player 1, Player 3] [Whisper] Player 3 (Doctor) to Player 1 (Jailor): On you tonight.
 [4 nomination] [public] Player 1 (Jailor) nominated Player 4 (Mafioso).

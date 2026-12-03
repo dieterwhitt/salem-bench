@@ -98,10 +98,10 @@ class Game:
         self.emit(f"---------------- {period} {self.day} ----------------")
 
     def show_living(self) -> None:
-        """Announce living seats publicly, with role labels in the spectator view."""
+        """Show spectators the surviving seats and their current roles."""
         living = self.living
         names = ", ".join(f"Player {seat}" for seat in living) or "none"
-        self.emit(f"Alive ({len(living)}): {names}")
+        self.emit(f"Alive ({len(living)}): {names}", audience=())
 
     def emit(self, text: str, audience=None, *, content: str = "",
              speaker: int | None = None, alias: str | None = None,

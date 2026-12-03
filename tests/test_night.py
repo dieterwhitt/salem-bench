@@ -27,12 +27,13 @@ class NightTests(unittest.TestCase):
         game.day = game.prisoner = 2
         Night(game, {1: Target(target=2)}).run()
         roster = game.events[-1]
-        self.assertEqual(roster.render(None), "[3 dawn] [public] "
+        self.assertEqual(roster.render(None), "[3 dawn] [spectator only] "
                          "Alive (2): Player 1 (Jailor), Player 3 (Godfather)")
-        public = "[3 dawn] [public] Alive (2): Player 1, Player 3"
         for seat in game.players:
-            self.assertEqual(roster.render(seat), public)
-            self.assertIn(public, game.context(seat).splitlines())
+            self.assertIsNone(roster.render(seat))
+            view = game.context(seat)
+            self.assertNotIn("Alive (", view)
+            self.assertIn('"living_seats": [1, 3]', view)
 
     def test_mafia_order_and_simultaneous_visitors(self):
         game = board(Godfather, Mafioso, SerialKiller, Doctor, Lookout, Sheriff)
