@@ -1,21 +1,21 @@
-[3 night] [public] Game: ---------------- Night 3 ----------------
-[3 night] [to Player 2] Game: You are in jail tonight.
+[3 night] [public] ---------------- Night 3 ----------------
+[3 night] [to Player 2] You are in jail tonight.
 [3 night] [to Player 1, Player 2] [Jailor chat] Player 1 (Jailor): Who did you check?
 [3 night] [to Player 4, Player 5] [Mafia chat] Player 5 (Godfather): I'll send you to the Lookout.
 [3 night] [to Player 3, Player 7] [Medium seance] Player 7 (Medium): What did you see last night?
-[3 night actions] [to Player 5] Game: Player 5 (Godfather) selected Player 12 (Lookout).
-[3 night actions] [to Player 12] Game: You were fatally attacked by Mafia.
-[4 dawn] [public] Game: ---------------- Day 4 ----------------
-[4 dawn] [public] Game: Player 12 (Lookout) died (Mafia). Role: Lookout.
-[4 dawn] [public] Game: Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
-[4 discussion] [public] Game: Player 3 (Doctor) whispered to Player 1 (Jailor).
+[3 night actions] [to Player 5] Player 5 (Godfather) selected Player 12 (Lookout).
+[3 night actions] [to Player 12] You were fatally attacked by Mafia.
+[4 dawn] [public] ---------------- Day 4 ----------------
+[4 dawn] [public] Player 12 (Lookout) died (Mafia). Role: Lookout.
+[4 dawn] [public] Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
+[4 discussion] [public] Player 3 (Doctor) whispered to Player 1 (Jailor).
 [4 discussion] [to Player 1, Player 3] [Whisper] Player 3 (Doctor) to Player 1 (Jailor): On you tonight.
-[4 nomination] [public] Game: Player 1 (Jailor) nominated Player 4 (Mafioso).
-[4 nomination] [public] Game: Player 2 (Sheriff) nominated Player 4 (Mafioso).
-[4 nomination] [public] Game: Player 3 (Doctor) nominated Player 4 (Mafioso).
-[4 nomination] [public] Game: Player 4 (Mafioso) is on trial.
-[4 verdict] [public] Game: Player 1 (Jailor) voted guilty.
-[4 verdict] [public] Game: Player 2 (Sheriff) voted guilty.
-[4 verdict] [public] Game: Player 3 (Doctor) voted abstain.
-[4 verdict] [public] Game: Player 5 (Godfather) voted innocent.
-[4 last_words] [public] Game: Player 4 (Mafioso) died (hanged). Role: Mafioso.
+[4 nomination] [public] Player 1 (Jailor) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 2 (Sheriff) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 3 (Doctor) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 4 (Mafioso) is on trial.
+[4 verdict] [public] Player 1 (Jailor) voted guilty.
+[4 verdict] [public] Player 2 (Sheriff) voted guilty.
+[4 verdict] [public] Player 3 (Doctor) voted abstain.
+[4 verdict] [public] Player 5 (Godfather) voted innocent.
+[4 last_words] [public] Player 4 (Mafioso) died (hanged). Role: Mafioso.

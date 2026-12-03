@@ -43,12 +43,11 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
     def test_official_results_in_live_and_saved_lines(self):
         def check(phase: str, body: str, phrase: str, color: int) -> None:
             """Verify the highlight and exact text for live and file input."""
-            for prefix in ("", "Game: "):
-                for ending in ("", "\n"):
-                    line = f"[4 {phase}] [public] {prefix}{body}{ending}"
-                    styled = terminal_line(line)
-                    self.assertIn(f"\x1b[1;{color}m{phrase}\x1b[0m", styled)
-                    self.assertEqual(re.sub(r"\x1b\[[\d;]+m", "", styled), line)
+            for ending in ("", "\n"):
+                line = f"[4 {phase}] [public] {body}{ending}"
+                styled = terminal_line(line)
+                self.assertIn(f"\x1b[1;{color}m{phrase}\x1b[0m", styled)
+                self.assertEqual(re.sub(r"\x1b\[[\d;]+m", "", styled), line)
 
         with (patch.object(sys.stdout, "isatty", return_value=True),
               patch.dict(os.environ, {"TERM": "xterm", "NO_COLOR": ""})):
@@ -91,11 +90,11 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Seed: 1\n", transcript)
                 self.assertIn("gpt-6.2-sol", transcript)
                 self.assertIn("Day 1 ----", transcript)
-                self.assertIn("[1 setup] [public] Game: Alive (15):", transcript)
+                self.assertIn("[1 setup] [public] Alive (15):", transcript)
                 self.assertIn("Night 1 ----", transcript)
                 self.assertIn("Day 2 ----", transcript)
                 self.assertRegex(transcript, r"\[1 night\] \[to Player [12]\] "
-                                             "Game: You are in jail tonight")
+                                             "You are in jail tonight")
                 self.assertIn("Winning seats:", transcript)
 
                 args.player = 4

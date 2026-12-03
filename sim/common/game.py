@@ -114,9 +114,6 @@ class Game:
         prefix = f"Player {speaker}: " if speaker is not None else ""
         public = f"{alias}: " if alias else prefix
         spectator = re.sub(r"\bPlayer (\d+)\b", label, prefix + text)
-        if speaker is None and channel is None:
-            # whispers have a channel but no speaker field
-            spectator = f"Game: {spectator}"
         event = Event(self.day, self.phase, public + text + content,
                       spectator + content,
                       None if audience is None else frozenset(audience), channel)

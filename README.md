@@ -29,8 +29,7 @@ Every game writes its own UTF-8 transcript under `logs/game-*.log` in the
 working directory and prints the path at startup. The file records the seed,
 models by seat, and each spectator event as it happens. Dashed headings mark
 each day and night. Audience labels identify public events and private
-recipients. Spectator transcripts prefix game announcements with `Game:`.
-Everyone sees the living seat numbers on day one and after each
+recipients. Everyone sees the living seat numbers on day one and after each
 night's deaths. The spectator view adds each survivor's current role.
 A completed game ends with its outcome and winning seats.
 

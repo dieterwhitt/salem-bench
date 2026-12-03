@@ -30,3 +30,4 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 18. Added opt-in LangSmith tracing for games and smoke tests. YAML selects the endpoint and project, and `LANGSMITH_API_KEY` comes from the environment or `.env`. All 27 tests passed. A CLI smoke test with local endpoints delivered model and tool traces when enabled and sent no traces when disabled.
 19. Made the opening and dawn rosters public by seat number, with role labels visible only to spectators. Added a daytime whisper to the log preview showing the public notice and private text. Verified player and spectator views and the colored replay.
 20. Added `Game:` to game announcements in live and saved spectator transcripts. Updated the preview and checked player speech, whispers and verdict colors in both log formats.
+21. Removed the `Game:` prefix from spectator announcements and restored the matching log preview.
