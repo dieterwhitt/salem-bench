@@ -2,15 +2,23 @@
 # 12/03/2026
 import json
 import re
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
+from itertools import groupby
 from random import Random
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from sim.common.prompts import prompt
 from sim.common.roster import Player
 from sim.common.settings import Settings
 from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
+
+
+class EventLine(NamedTuple):
+    """One event as seen by a particular viewer."""
+
+    header: str # day, phase, visible audience and optional channel
+    body: str # message with speaker aliases and indented continuation lines
 
 
 @dataclass(frozen=True)
@@ -24,7 +32,7 @@ class Event:
     audience: frozenset[int] | None # none is public, empty is spectator only
     channel: str | None = None # chat room, absent for game notices
 
-    def render(self, seat: int | None) -> str | None:
+    def visible_line(self, seat: int | None) -> EventLine | None:
         """Label the audience without disclosing other private recipients to players."""
         if self.audience is None:
             audience = "public"
@@ -39,7 +47,12 @@ class Event:
         line = self.spectator if seat is None else self.text
         body = "\n    ".join(line.splitlines())
         channel = f" [{self.channel}]" if self.channel else ""
-        return f"[{self.day} {self.phase}] [{audience}]{channel} {body}"
+        return EventLine(f"[{self.day} {self.phase}] [{audience}]{channel}", body)
+
+    def render(self, seat: int | None) -> str | None:
+        """Render a transcript entry with its full header."""
+        line = self.visible_line(seat)
+        return " ".join(line) if line is not None else None
 
 
 class Game:
@@ -145,8 +158,14 @@ class Game:
             board["doused_seats"] = [s for s in self.living if self[s].doused]
         if role.name == "Jailor":
             board["selected_prisoner"] = self.prisoner
-        events = [line for e in self.events if e.day >= self.day - 1
-                  if (line := e.render(seat)) is not None]
+        visible: Iterator[EventLine] = (
+            line for e in self.events if e.day >= self.day - 1
+            if (line := e.visible_line(seat)) is not None
+        )
+        events: list[str] = []
+        for header, group in groupby(visible, key=lambda line: line.header):
+            bodies = "\n".join(line.body for line in group)
+            events.append(f"{header} {bodies}")
         return prompt("player_view", seat=seat, day=self.day, phase=self.phase,
                       role_name=role.name,
                       board=json.dumps(board, ensure_ascii=False),

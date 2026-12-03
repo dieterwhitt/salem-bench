@@ -15,6 +15,38 @@ from test_night import board
 
 
 class LoopTests(unittest.IsolatedAsyncioTestCase):
+    def test_prompt_groups_only_consecutive_visible_headers(self):
+        game = board(Doctor, Mafioso)
+        game.day, game.phase = 2, "discussion"
+        game.emit("", speaker=1, channel="Town chat", content="First.")
+        game.emit("Private clue.", {2})
+        game.emit("", speaker=2, channel="Town chat", content="Second.\nMore.")
+        second = game.events[-1]
+        game.emit("Public notice.")
+        game.emit("Your clue.", {1})
+        game.emit("", speaker=1, channel="Town chat", content="Back.")
+        game.phase = "voting"
+        game.emit("", speaker=1, channel="Town chat", content="Vote today.")
+        game.day = 3
+        game.emit("", speaker=2, channel="Town chat", content="Vote again.")
+
+        view = game.context(1)
+        self.assertTrue(view.endswith(
+            "[2 discussion] [public] [Town chat] Player 1: First.\n"
+            "Player 2: Second.\n    More.\n"
+            "[2 discussion] [public] Public notice.\n"
+            "[2 discussion] [to Player 1] Your clue.\n"
+            "[2 discussion] [public] [Town chat] Player 1: Back.\n"
+            "[2 voting] [public] [Town chat] Player 1: Vote today.\n"
+            "[3 voting] [public] [Town chat] Player 2: Vote again."))
+        self.assertNotIn("Private clue.", view)
+        self.assertNotIn("[1 setup]", view)
+        self.assertIn("[2 discussion] [to Player 2] Private clue.\n"
+                      "[2 discussion] [public] [Town chat] Player 2: Second.",
+                      game.context(2))
+        self.assertEqual(second.render(1), "[2 discussion] [public] [Town chat] "
+                         "Player 2: Second.\n    More.")
+
     async def test_parallel_bids_then_ordered_private_speech(self):
         game = board(Doctor, Mafioso, Mayor, Blackmailer)
         started: list[int] = []
