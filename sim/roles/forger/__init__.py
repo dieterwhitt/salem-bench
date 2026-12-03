@@ -10,8 +10,6 @@ class Forge(Target):
 
 
 class Forger(Role):
-    """Replace a victim's public role and last will if they die the night you visit."""
-
     alignment = "Mafia Deception"
 
     schema = Forge

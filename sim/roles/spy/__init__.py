@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Spy(Role):
-    """See Mafia visits each night. Bug one house to hear what happens there."""
-
     alignment = "Town Investigative"
 
     self_target = True

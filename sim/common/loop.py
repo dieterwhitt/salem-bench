@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
 from sim.common.game import Game
 from sim.common.night import Night
+from sim.common.prompts import prompt
 from sim.roles import Blackmailer, Executioner, Jailor, Jester, Medium, SerialKiller
 
 
@@ -82,6 +83,13 @@ class Loop:
         replies = await asyncio.gather(*(self.decide(t) for t in turns))
         return {t.seat: t.schema.model_validate(r) for t, r in zip(turns, replies)}
 
+    def whisper_targets(self, room: Room, sender: int) -> list[int]:
+        """List legal whisper recipients for both the prompt and delivery."""
+        g = self.game
+        if room.audience is not None or g.revealed_mayor(sender):
+            return []
+        return [s for s in g.living if s != sender and not g.revealed_mayor(s)]
+
     def deliver(self, room: Room, s: int, line: Speech) -> None:
         """Enforce the channel and message limit before publishing any text."""
         g = self.game
@@ -92,8 +100,7 @@ class Loop:
             return
         if line.kind == "whisper":
             dest = line.recipient
-            if (room.audience is not None or dest not in g.living or dest == s
-                    or g.revealed_mayor(s) or g.revealed_mayor(dest)):
+            if dest not in self.whisper_targets(room, s):
                 g.emit("Whisper unavailable.", {s})
                 return
             readers = {n for n in g.living if isinstance(g[n].role, Blackmailer)}
@@ -110,22 +117,19 @@ class Loop:
         g.phase = phase
         cycles = getattr(g.settings.chat_cycles_per_phase, phase)
         for cycle in range(1, cycles + 1):
-            header = f"{room.name}, chat cycle {cycle}/{cycles}."
-            turns = [self.turn(s, Bid, header + " Bid EARLY, MIDDLE or LATE.",
+            timing = dict(room=room.name, cycle=cycle, cycles=cycles)
+            turns = [self.turn(s, Bid, prompt("bid", **timing),
                                player_tools(g, s, not night)) for s in room.speakers]
             bids = await self.ask(turns)
             order = list(bids)
             g.rng.shuffle(order)
             for s in sorted(order, key=lambda n: ("EARLY", "MIDDLE", "LATE")
                             .index(bids[n].bid)):
-                options = "Send a channel message or pass."
-                if room.audience is None:
-                    options += " You may whisper to another living non-revealed player."
-                if room.floor is not None and room.floor != s:
-                    options = "You may only whisper or pass."
-                prompt = (f"{header} {options} Messages and whispers are limited "
-                          f"to {g.settings.message_char_limit} characters.")
-                turn = self.turn(s, Speech, prompt)
+                instruction = prompt("speech", **timing,
+                                     whisper_targets=self.whisper_targets(room, s),
+                                     may_speak=room.floor in (None, s),
+                                     message_char_limit=g.settings.message_char_limit)
+                turn = self.turn(s, Speech, instruction)
                 line = (await self.ask([turn]))[s]
                 self.deliver(room, s, line)
 
@@ -144,8 +148,7 @@ class Loop:
         for _ in range(3):
             await self.day_chat("voting")
             g.phase = "nomination"
-            votes = await self.ask([self.turn(s, Target, "Nominate another living "
-                                              "player for trial or pass.")
+            votes = await self.ask([self.turn(s, Target, prompt("nomination"))
                                     for s in g.living])
             totals: Counter[int] = Counter()
             for s, vote in votes.items():
@@ -163,8 +166,8 @@ class Loop:
             await self.day_chat("judgement")
             g.phase = "verdict"
             voters = [s for s in g.living if s != defendant]
-            verdicts = await self.ask([self.turn(s, Verdict, f"Judge Player "
-                                                 f"{defendant} or abstain.")
+            verdicts = await self.ask([self.turn(s, Verdict, prompt("verdict",
+                                                 defendant=defendant))
                                        for s in voters])
             counts: Counter[str] = Counter()
             for s, verdict in verdicts.items():
@@ -227,12 +230,13 @@ class Loop:
                 targets = []
             if not targets and not (s == g.prisoner and isinstance(role, SerialKiller)):
                 continue
-            prompt = f"Choose your night action. Legal targets: {targets}, or null."
+            instruction = prompt("night", targets=targets)
             if issubclass(role.schema, Pair):
-                prompt += f" Legal second targets: {role.second_targets(g, s)}."
-                if role.distinct_targets:
-                    prompt += " Choose distinct targets, or leave both null."
-            turns.append(self.turn(s, role.schema, prompt, player_tools(g, s, False)))
+                instruction += "\n" + prompt("second_target",
+                                             targets=role.second_targets(g, s),
+                                             distinct=role.distinct_targets)
+            turns.append(self.turn(s, role.schema, instruction,
+                                   player_tools(g, s, False)))
         choices = await self.ask(turns)
         for s, choice in choices.items():
             role = g[s].role
@@ -253,7 +257,8 @@ class Loop:
                     else g[s].role.faction for s in g.living
                     if g[s].role.alignment != "Neutral Evil"}
         roles = {g[s].role.name: g[s].role for s in g.living}
-        armed = "Vigilante" in roles and roles["Vigilante"].charges
+        armed = any(g[s].role.name == "Vigilante" and g[s].role.charges
+                    and not g[s].role.guilty for s in g.living)
         witch_can_kill = "Witch" in roles and armed and factions == {"Town"}
         if len(factions) == 1 and not witch_can_kill:
             if set(roles) == {"Vigilante", "Witch"} and len(g.living) == 2:
@@ -293,8 +298,7 @@ class Loop:
                     continue
             # a final daytime opportunity also supports configurations with no chat
             g.phase = "dusk"
-            turns = [self.turn(s, Response, "Finalize your optional daytime ability "
-                               "using its tool, then finish.", player_tools(g, s, True))
+            turns = [self.turn(s, Response, prompt("dusk"), player_tools(g, s, True))
                      for s, p in g.players.items()
                      if (p.alive or isinstance(p.role, Medium))
                      and p.role.day_tool(g, s) is not None]

@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Mayor(Role):
-    """Reveal once by day for three votes. Revealing disables whispers and healing."""
-
     alignment = "Town Support"
 
     unique = True

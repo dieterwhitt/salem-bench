@@ -36,3 +36,18 @@ class RosterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown ranked role"):
             draw_roster(Random(1), Models(override=ModelOverride(
                 role="Vampire", model="special")))
+
+    def test_every_seat_receives_its_markdown_role_card(self):
+        from sim.common.game import Game
+        from sim.common.prompts import ROLE_DIR
+        from sim.common.settings import Settings
+
+        for role in RANKED_ROLES:
+            models = Models(override=ModelOverride(role=role.name, model="special"))
+            players = draw_roster(Random(9), models)
+            game = Game(players, Settings(models=models), Random(9))
+            seat = next(s for s in players if players[s].model == "special")
+            module = role.__module__.rsplit(".", 1)[-1]
+            card = (ROLE_DIR / module / "prompt.md").read_text().strip()
+            self.assertTrue(card.startswith(f"# {role.name}\n"))
+            self.assertIn(card, game.context(seat))

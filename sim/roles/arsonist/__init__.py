@@ -4,11 +4,8 @@ from sim.common.role import Role
 
 
 class Arsonist(Role):
-    """Douse a player or ignite by selecting yourself. Visitors are doused automatically."""
-
     alignment = "Neutral Killing"
 
-    goal = "Eliminate the Town, Mafia and other killers."
     self_target = True
     defense = 1
     passive = True

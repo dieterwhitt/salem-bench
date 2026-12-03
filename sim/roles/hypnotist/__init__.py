@@ -24,8 +24,6 @@ class Hypnosis(Target):
 
 
 class Hypnotist(Role):
-    """Send one false night feedback message to a non-Mafia player."""
-
     alignment = "Mafia Deception"
 
     schema = Hypnosis

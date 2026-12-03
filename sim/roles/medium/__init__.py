@@ -5,8 +5,6 @@ from sim.common.role import Role
 
 
 class Medium(Role):
-    """Speak anonymously to the dead at night. After death, seance one living player."""
-
     alignment = "Town Support"
 
     schema = None

@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Lookout(Role):
-    """Watch a house and identify up to three of its other visitors."""
-
     alignment = "Town Investigative"
 
     priority = 8

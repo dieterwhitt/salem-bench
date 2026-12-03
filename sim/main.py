@@ -16,6 +16,7 @@ from sim.common.actions import Bid
 from sim.common.agent import Agents
 from sim.common.game import Event, Game
 from sim.common.loop import Loop, player_tools
+from sim.common.prompts import prompt
 from sim.common.roster import draw_roster
 from sim.common.settings import Settings, load_connections
 
@@ -37,8 +38,7 @@ async def run(args: argparse.Namespace) -> None:
     if args.smoke_test:
         seat = args.player or 1
         game.phase = "opening"
-        turn = loop.turn(seat, Bid, "Town, chat cycle 1/1. Use write_scratch to "
-                         "save 'smoke test', then bid EARLY, MIDDLE or LATE.",
+        turn = loop.turn(seat, Bid, prompt("smoke_test"),
                          player_tools(game, seat, True))
         result = await agents.decide(turn)
         if game[seat].scratch != "smoke test":

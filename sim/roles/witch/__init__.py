@@ -5,11 +5,8 @@ from sim.common.role import Role
 
 
 class Witch(Role):
-    """Control the first player's action onto the second and receive their results."""
-
     alignment = "Neutral Evil"
 
-    goal = "Survive to see the Town lose."
     schema = Pair
     distinct_targets = False
     defense = 1

@@ -10,7 +10,6 @@ class Role:
 
     alignment: str
     name: str
-    goal = ""
     unique = False
     schema: type[Target] | None = Target
     priority = 5 # early redirects and blocks precede ordinary actions and results

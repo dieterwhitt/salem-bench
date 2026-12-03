@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Doctor(Role):
-    """Give a player powerful defense. You can heal yourself once."""
-
     alignment = "Town Protective"
 
     self_target = True

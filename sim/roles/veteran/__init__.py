@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Veteran(Role):
-    """Target yourself to go on alert, gain basic defense and attack all visitors."""
-
     alignment = "Town Killing"
 
     unique = True

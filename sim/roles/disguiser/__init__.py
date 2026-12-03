@@ -5,8 +5,6 @@ from sim.common.role import Role
 
 
 class Disguiser(Role):
-    """Disguise one Mafia member as a non-Mafia player for the night's investigations."""
-
     alignment = "Mafia Deception"
 
     schema = Pair

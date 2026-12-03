@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Bodyguard(Role):
-    """Intercept one direct attack and counterattack. Vest yourself once."""
-
     alignment = "Town Protective"
 
     self_target = True

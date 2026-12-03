@@ -9,11 +9,8 @@ class Stab(Target):
 
 
 class SerialKiller(Role):
-    """Attack a player and your roleblockers. Choose cautious to spare roleblockers."""
-
     alignment = "Neutral Killing"
 
-    goal = "Eliminate the Town, Mafia and other killers."
     schema = Stab
     defense = 1
     block_immune = True

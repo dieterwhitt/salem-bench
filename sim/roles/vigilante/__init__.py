@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Vigilante(Role):
-    """Shoot from night two. Killing a Town member causes guilt the following night."""
-
     alignment = "Town Killing"
 
     starting_charges = 3

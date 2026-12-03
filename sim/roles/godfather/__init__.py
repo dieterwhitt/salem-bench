@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Godfather(Role):
-    """Order a Mafia kill. If the Mafioso is unavailable, make the attack yourself."""
-
     alignment = "Mafia Killing"
 
     unique = True

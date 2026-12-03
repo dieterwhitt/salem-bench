@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class TavernKeeper(Role):
-    """Block one player's night ability. You are immune to roleblocks."""
-
     alignment = "Town Support"
 
     priority = 3

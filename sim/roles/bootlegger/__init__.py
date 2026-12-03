@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Bootlegger(Role):
-    """Block a non-Mafia player's night ability. You are immune to roleblocks."""
-
     alignment = "Mafia Support"
 
     priority = 3

@@ -4,11 +4,8 @@ from sim.common.role import Role
 
 
 class Jester(Role):
-    """If hanged, haunt a guilty or abstaining voter the following night."""
-
     alignment = "Neutral Evil"
 
-    goal = "Get yourself hanged."
     visits = 0
     passive = True
 

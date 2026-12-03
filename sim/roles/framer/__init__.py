@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Framer(Role):
-    """Frame a target as suspicious until a Sheriff or Investigator checks them."""
-
     alignment = "Mafia Deception"
 
     def apply(self, night, actor, action):

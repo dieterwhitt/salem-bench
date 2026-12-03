@@ -5,8 +5,6 @@ from sim.common.role import Role
 
 
 class Retributionist(Role):
-    """Use a dead Town visitor's ability on a living player. Each corpse works once."""
-
     alignment = "Town Support"
 
     unique = True

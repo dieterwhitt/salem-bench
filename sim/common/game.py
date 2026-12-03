@@ -1,10 +1,12 @@
 # dieter whittngham
 # 12/03/2026
+import json
 import re
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from random import Random
 
+from sim.common.prompts import ROLE_DIR, prompt
 from sim.common.roster import Player
 from sim.common.settings import Settings
 from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
@@ -94,30 +96,33 @@ class Game:
         """Build a private observation including this cycle and the preceding night."""
         p = self[seat]
         role = p.role
-        goal = role.goal or {"Town": "Eliminate the Mafia and neutral killers.",
-                             "Mafia": "Eliminate Town and rival killers."}[role.faction]
-        lines = [f"You are Player {seat}, {role.name} ({role.alignment}).",
-                 goal, role.__doc__, f"Day {self.day}, phase {self.phase}.",
-                 f"Living seats: {self.living}.", f"Your will: {p.will}",
-                 f"Your private scratch space: {p.scratch}"]
+        board = {
+            "living_seats": self.living, "your_will": p.will,
+            "your_private_scratch": p.scratch,
+            "will_char_limit": self.settings.will_char_limit,
+            "scratch_space_char_limit": self.settings.scratch_space_char_limit,
+            "graveyard": {n: other.graveyard_role for n, other in self.players.items()
+                          if not other.alive},
+            "revealed_mayors": [n for n in self.living if self.revealed_mayor(n)],
+        }
         if role.charges is not None:
-            lines.append(f"Remaining uses: {role.charges}.")
-        for n, other in self.players.items():
-            if not other.alive:
-                lines.append(f"Graveyard: Player {n}, {other.graveyard_role}.")
-            elif self.revealed_mayor(n):
-                lines.append(f"Player {n} is the revealed Mayor.")
-            if role.faction == other.role.faction == "Mafia":
-                lines.append(f"Mafia teammate: Player {n}, {other.role.name}.")
+            board["remaining_uses"] = role.charges
+        if role.faction == "Mafia":
+            board["mafia_team"] = {n: other.role.name for n, other in
+                                  self.players.items() if other.role.faction == "Mafia"}
         if isinstance(role, Executioner):
-            lines.append(f"Your target is Player {role.target}.")
+            board["executioner_target"] = role.target
         if role.name == "Arsonist":
-            lines.append(f"Doused seats: {[s for s in self.living if self[s].doused]}.")
+            board["doused_seats"] = [s for s in self.living if self[s].doused]
         if role.name == "Jailor":
-            lines.append(f"Selected prisoner: {self.prisoner}.")
-        lines.extend(line for e in self.events if e.day >= self.day - 1
-                     if (line := e.render(seat)) is not None)
-        return "\n".join(lines)
+            board["selected_prisoner"] = self.prisoner
+        module = type(role).__module__.rsplit(".", 1)[-1]
+        events = [line for e in self.events if e.day >= self.day - 1
+                  if (line := e.render(seat)) is not None]
+        return prompt("player_view", seat=seat, day=self.day, phase=self.phase,
+                      role_card=prompt("prompt", directory=ROLE_DIR / module),
+                      board=json.dumps(board, ensure_ascii=False),
+                      events="\n".join(events))
 
     def death(self, seat: int, cause: str, graveyard_role: str, will: str) -> None:
         """Publish the supplied graveyard identity and permitted last will."""

@@ -5,8 +5,6 @@ from sim.common.role import Role
 
 
 class Transporter(Role):
-    """Swap two living players, redirecting incoming actions between their houses."""
-
     alignment = "Town Support"
 
     schema = Pair

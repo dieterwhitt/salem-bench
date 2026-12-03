@@ -5,8 +5,6 @@ from sim.common.role import Role
 
 
 class Jailor(Role):
-    """Choose a prisoner by day. Speak anonymously at night and optionally execute."""
-
     alignment = "Town Killing"
 
     unique = True

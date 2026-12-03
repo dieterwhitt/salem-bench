@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Ambusher(Role):
-    """Attack one non-Mafia visitor to a house. The other visitors can identify you."""
-
     alignment = "Mafia Killing"
 
     unique = True

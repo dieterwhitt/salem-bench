@@ -19,8 +19,6 @@ RESULTS = (
 
 
 class Investigator(Role):
-    """Inspect one player for a group of possible roles."""
-
     alignment = "Town Investigative"
 
     priority = 8

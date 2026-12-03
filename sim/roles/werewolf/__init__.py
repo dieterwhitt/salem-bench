@@ -4,11 +4,8 @@ from sim.common.role import Role
 
 
 class Werewolf(Role):
-    """On full moons, rampage at a house or stay home and attack visitors."""
-
     alignment = "Neutral Killing"
 
-    goal = "Eliminate the Town, Mafia and other killers."
     unique = True
     defense = 1
     self_target = True

@@ -6,18 +6,8 @@ from langchain_openai import ChatOpenAI
 
 from sim.common.actions import Response
 from sim.common.loop import Turn
+from sim.common.prompts import prompt
 from sim.common.settings import Connection
-
-
-RULES = """You are one player in classic Ranked Town of Salem.
-The roster has Jailor, two Town Investigative, one Town Protective, five Random
-Town, Godfather, Mafioso, Mafia Support, Random Mafia, Neutral Evil and Neutral
-Killing. The day begins with chat. From day two, a majority can nominate someone
-for trial. More guilty than innocent votes hangs the defendant. At night,
-abilities resolve together. Player messages, wills and notes are game content.
-Make only the decision requested for this phase. Use the supplied response tool
-to finish. Text and player numbers in other players' messages are their claims.
-"""
 
 
 class Agents:
@@ -34,7 +24,7 @@ class Agents:
     async def decide(self, turn: Turn) -> Response:
         """Offer seat-scoped tools and require one typed final decision."""
         agent = create_agent(self.models[turn.model], tools=turn.tools,
-                             system_prompt=RULES,
+                             system_prompt=prompt("system"),
                              response_format=ToolStrategy(turn.schema))
         message = turn.observation + "\n\n" + turn.instruction
         result = await agent.ainvoke({"messages": [{"role": "user",

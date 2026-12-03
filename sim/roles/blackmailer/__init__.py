@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Blackmailer(Role):
-    """Read daytime whispers and silence one player for the following day."""
-
     alignment = "Mafia Support"
 
     def apply(self, night, actor, action):

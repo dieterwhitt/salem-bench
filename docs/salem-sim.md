@@ -50,6 +50,9 @@ This includes role-specific prompts, tools, states, and prompt output schemas.
 Role specific prompts shouldn't include any strategies, just instructions on the
 faction, goal, and abilities.
 
+Store each role card in its role directory as `prompt.md`. Shared system and
+phase prompts have their own Markdown files under `sim/common/prompts/`.
+
 Common utilities like system prompts (game rules, or phase-specific prompts), base
 classes, etc. go in sim/common. This is also where common prompt output pydantic
 schemas will go.

@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Janitor(Role):
-    """Clean a target's role and will if they die that night. You learn both."""
-
     alignment = "Mafia Deception"
 
     starting_charges = 3

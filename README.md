@@ -3,6 +3,10 @@
 Run a 15-player Classic Ranked game with LangChain agents. Each agent receives
 its own role card, legal decisions, private notes and filtered event history.
 
+Edit a role's `prompt.md` in [sim/roles](sim/roles) to change its card.
+Shared system, player-view and phase templates live in
+[sim/common/prompts](sim/common/prompts). A new simulator process reads edits.
+
 ## Run
 
 Use Python 3.12 or later and install the locked dependencies with `uv sync`.

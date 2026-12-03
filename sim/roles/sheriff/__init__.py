@@ -4,8 +4,6 @@ from sim.common.role import Role
 
 
 class Sheriff(Role):
-    """Check one player each night for suspicious activity."""
-
     alignment = "Town Investigative"
 
     priority = 8
