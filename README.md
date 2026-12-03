@@ -29,9 +29,9 @@ Every game writes its own UTF-8 transcript under `logs/game-*.log` in the
 working directory and prints the path at startup. The file records the seed,
 models by seat, and each spectator event as it happens. Dashed headings mark
 each day and night. Audience labels identify public events and private
-recipients. Spectators see the living seats and their current roles on day one
-and after each night's deaths and promotions. A completed game ends with its
-outcome and winning seats.
+recipients. Everyone sees the living seat numbers on day one and after each
+night's deaths. The spectator view adds each survivor's current role.
+A completed game ends with its outcome and winning seats.
 
 With `--player`, the terminal shows that player's view and the file still
 contains the full spectator transcript, including whispers and role assignments.
@@ -46,9 +46,12 @@ scripted example below, or replace its path with any saved game log.
 uv run python -m sim.logs docs/log-example.txt
 ```
 
-The viewer works offline. Set `NO_COLOR=1` for plain terminal output.
+In the example, everyone sees that Player 3 whispered to Player 1. The cyan
+`[Whisper]` line shows the words. The sender, recipient, living Blackmailers
+and spectators can read them. The viewer works offline. Set `NO_COLOR=1` for
+plain terminal output.
 
-![Spectator log showing private night chats, the dawn roster and a trial with all three verdict colors](docs/log-preview.png)
+![Spectator log showing night chats, the dawn roster, a public whisper notice and its private text, and trial verdicts](docs/log-preview.png)
 
 A full game can make hundreds of paid model calls. In each chat cycle, every
 eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
@@ -108,7 +111,7 @@ Later speakers can see earlier messages they were allowed to hear.
 | Phase | Default cycles | Who gets to speak or act |
 | --- | ---: | --- |
 | Day 1 opening | 1 | The living can speak publicly or whisper, then the game goes to dusk. |
-| Dawn, Day 2 onward | 0 | The game announces deaths and shows spectators the survivors. |
+| Dawn, Day 2 onward | 0 | The game announces deaths and lists the surviving seats for everyone. |
 | Discussion | 3 | The living can speak publicly or whisper. |
 | Voting | 2 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
 | Defense | 2 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |

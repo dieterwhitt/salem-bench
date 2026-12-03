@@ -90,7 +90,7 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("Seed: 1\n", transcript)
                 self.assertIn("gpt-6.2-sol", transcript)
                 self.assertIn("Day 1 ----", transcript)
-                self.assertIn("[1 setup] [spectator only] Alive (15):", transcript)
+                self.assertIn("[1 setup] [public] Alive (15):", transcript)
                 self.assertIn("Night 1 ----", transcript)
                 self.assertIn("Day 2 ----", transcript)
                 self.assertRegex(transcript, r"\[1 night\] \[to Player [12]\] "
@@ -106,4 +106,6 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(path.read_text(), transcript)
                     self.assertIn(path.name, status.getvalue())
                 self.assertNotIn("You are in jail tonight", player.getvalue())
-                self.assertNotIn("[spectator only] Alive", player.getvalue())
+                seats = ", ".join(f"Player {s}" for s in range(1, 16))
+                self.assertIn(f"[1 setup] [public] Alive (15): {seats}",
+                              player.getvalue().splitlines())
