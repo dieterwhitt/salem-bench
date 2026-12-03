@@ -1,4 +1,5 @@
-# codex, 2026-12-03
+# dieter whittngham
+# 12/03/2026
 from typing import Literal
 
 from sim.common.actions import Target

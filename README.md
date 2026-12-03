@@ -1,0 +1,66 @@
+# Town of Salem simulator
+
+Run a 15-player Classic Ranked game with LangChain agents. Each agent receives
+its own role card, legal decisions, private notes and filtered event history.
+
+## Run
+
+Use Python 3.12 or later and install the locked dependencies with `uv sync`.
+Copy `.env.example` to `.env` if you need a new credentials file. Supply the
+model base URL, API key and provider model name there.
+
+```bash
+uv run python -m sim.main --smoke-test --player 1 --seed 1
+uv run python -m sim.main --seed 1
+uv run python -m sim.main --player 7 --seed 1
+```
+
+The first command runs one paid bidding turn and checks a private scratch write.
+The second streams a full game as a spectator. The third starts a new game from
+Player 7's perspective. Redirect stdout to save that view. The seed controls
+the roster, game effects and bidding ties. Live model replies can vary.
+
+A full game can make hundreds of paid model calls. In each chat cycle, every
+eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
+To run the rules and agent-loop tests offline, use
+`uv run python -m unittest discover -s tests`.
+
+## Configuration
+
+Edit `config.yaml` or select another file with `--config PATH`. The character
+limits apply separately to chat, wills and scratch space. Each phase's cycle
+count sets its number of bid-and-speak rounds. Zero skips that phase's chat.
+Nominations, verdicts and night actions still run.
+
+The default model profile reads `MODEL_BASE_URL`, `MODEL_API_KEY` and
+`MODEL_NAME` from the environment or the working directory's `.env`.
+For another profile, add a complete triple such as `MODEL_ALT_BASE_URL`,
+`MODEL_ALT_API_KEY` and `MODEL_ALT_NAME`. Select `alt` or its unique model name
+under `models.town`, `models.mafia` or `models.neutral`. A role override rerolls
+the roster until the named role appears and gives one matching seat its model.
+
+```yaml
+models:
+  town: default
+  mafia: default
+  neutral: default
+  override:
+    role: Jailor
+    model: alt
+```
+
+## Game rules
+
+The simulator uses the classic role pool and the slot list in the project spec.
+The first day has discussion only. Later days can have up to three trials and
+one hanging. Night decisions resolve together. The graveyard displays the role
+announced at death, which a Janitor can hide or a Forger can replace. Scratch
+space stays private after death.
+
+Game time advances in rounds. Players submit one nomination per ballot. When
+competing factions remain, unresolved duels play out and three deathless cycles
+can end in a draw. The harness does not reproduce the client's full table of
+automatic two-player stalemate rulings.
+
+See the [project spec](docs/salem-sim.md) and
+[numbered implementation notes](docs/agent-loop-notes.md).

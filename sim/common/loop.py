@@ -1,0 +1,285 @@
+# dieter whittngham
+# 12/03/2026
+import asyncio
+from collections import Counter
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+
+from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
+from sim.common.game import Game
+from sim.common.night import Night
+from sim.roles import Blackmailer, Executioner, Jailor, Jester, Medium, SerialKiller
+
+
+@dataclass
+class Turn:
+    """One invocation, containing only the acting seat's view and tools."""
+
+    seat: int
+    model: str # configured model reference
+    observation: str # frozen before parallel calls begin
+    instruction: str
+    schema: type[Response] # required structured decision
+    tools: list[Callable] # closures bound to this seat
+
+
+@dataclass
+class Room:
+    """Chat permissions and the identities visible to its audience."""
+
+    name: str
+    speakers: list[int] # seats invited to bid and speak
+    audience: set[int] | None = None # none broadcasts to the town
+    aliases: dict[int, str] = field(default_factory=dict) # anonymous speakers
+    floor: int | None = None # only this seat can speak publicly during a defense
+
+
+def player_tools(game: Game, seat: int, daytime: bool) -> list[Callable]:
+    """Expose only tools this seat can currently use."""
+    p = game[seat]
+
+    def write_scratch(text: str) -> str:
+        """Replace your private scratch space with text."""
+        limit = game.settings.scratch_space_char_limit
+        if len(text) > limit:
+            return f"Too long. scratch_space_char_limit is {limit}."
+        p.scratch = text
+        return "Saved."
+
+    def write_will(text: str) -> str:
+        """Replace your last will with text for publication on death."""
+        limit = game.settings.will_char_limit
+        if len(text) > limit:
+            return f"Too long. will_char_limit is {limit}."
+        p.will = text
+        return "Saved."
+
+    tools: list[Callable] = [write_scratch]
+    if p.alive:
+        tools.append(write_will)
+    if daytime and (p.alive or isinstance(p.role, Medium)):
+        ability = p.role.day_tool(game, seat)
+        if ability:
+            tools.append(ability)
+    return tools
+
+
+class Loop:
+    """Drive one ranked game with an asynchronous provider of typed decisions."""
+
+    def __init__(self, game: Game, decide: Callable[[Turn], Awaitable[Response]]):
+        self.game = game
+        self.decide = decide # live or scripted agent entry point
+
+    def turn(self, s: int, schema: type[Response], instruction: str,
+             tools: list[Callable] | None = None) -> Turn:
+        """Freeze the actor's observation before invoking any model."""
+        g = self.game
+        return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [])
+
+    async def ask(self, turns: list[Turn]) -> dict[int, Response]:
+        """Collect simultaneous choices in stable seat order."""
+        replies = await asyncio.gather(*(self.decide(t) for t in turns))
+        return {t.seat: t.schema.model_validate(r) for t, r in zip(turns, replies)}
+
+    def deliver(self, room: Room, s: int, line: Speech) -> None:
+        """Enforce the channel and message limit before publishing any text."""
+        g = self.game
+        if line.kind == "pass":
+            return
+        if not line.text.strip() or len(line.text) > g.settings.message_char_limit:
+            g.emit("Message rejected: empty or above message_char_limit.", {s})
+            return
+        if line.kind == "whisper":
+            dest = line.recipient
+            if (room.audience is not None or dest not in g.living or dest == s
+                    or g.revealed_mayor(s) or g.revealed_mayor(dest)):
+                g.emit("Whisper unavailable.", {s})
+                return
+            readers = {n for n in g.living if isinstance(g[n].role, Blackmailer)}
+            g.emit(f"Player {s} whispered to Player {dest}.")
+            g.emit(f"Whisper to Player {dest}: ", readers | {s, dest},
+                   content=line.text, speaker=s)
+        elif room.floor is None or s == room.floor:
+            g.emit("", room.audience, content=line.text, speaker=s,
+                   alias=room.aliases.get(s))
+
+    async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
+        """Bid from one shared instant, then speak with freshly updated views."""
+        g = self.game
+        g.phase = phase
+        cycles = getattr(g.settings.chat_cycles_per_phase, phase)
+        for cycle in range(1, cycles + 1):
+            header = f"{room.name}, chat cycle {cycle}/{cycles}."
+            turns = [self.turn(s, Bid, header + " Bid EARLY, MIDDLE or LATE.",
+                               player_tools(g, s, not night)) for s in room.speakers]
+            bids = await self.ask(turns)
+            order = list(bids)
+            g.rng.shuffle(order)
+            for s in sorted(order, key=lambda n: ("EARLY", "MIDDLE", "LATE")
+                            .index(bids[n].bid)):
+                options = "Send a channel message or pass."
+                if room.audience is None:
+                    options += " You may whisper to another living non-revealed player."
+                if room.floor is not None and room.floor != s:
+                    options = "You may only whisper or pass."
+                prompt = (f"{header} {options} Messages and whispers are limited "
+                          f"to {g.settings.message_char_limit} characters.")
+                turn = self.turn(s, Speech, prompt)
+                line = (await self.ask([turn]))[s]
+                self.deliver(room, s, line)
+
+    async def day_chat(self, phase: str, floor: int | None = None) -> None:
+        """Run public and dead channels during a day chat phase."""
+        g = self.game
+        talkers = [s for s in g.living if not g[s].silenced]
+        await self.chat(phase, Room("Town", talkers, floor=floor))
+        dead = [s for s in g.players if not g[s].alive]
+        if dead:
+            await self.chat(phase, Room("Dead chat", dead, set(dead)))
+
+    async def trials(self) -> None:
+        """Nominate by majority, judge separately, and allow three trials."""
+        g = self.game
+        for _ in range(3):
+            await self.day_chat("voting")
+            g.phase = "nomination"
+            votes = await self.ask([self.turn(s, Target, "Nominate another living "
+                                              "player for trial or pass.")
+                                    for s in g.living])
+            totals: Counter[int] = Counter()
+            for s, vote in votes.items():
+                if vote.target in g.living and vote.target != s:
+                    totals[vote.target] += 3 if g.revealed_mayor(s) else 1
+                    g.emit(f"Player {s} nominated Player {vote.target}.")
+            eligible = [s for s in totals if totals[s] > len(g.living) // 2]
+            if not eligible:
+                return
+            defendant = max(eligible, key=totals.get)
+            g.emit(f"Player {defendant} is on trial.")
+            if g[defendant].silenced:
+                g.emit("I am blackmailed.", speaker=defendant)
+            await self.day_chat("defense", defendant)
+            await self.day_chat("judgement")
+            g.phase = "verdict"
+            voters = [s for s in g.living if s != defendant]
+            verdicts = await self.ask([self.turn(s, Verdict, f"Judge Player "
+                                                 f"{defendant} or abstain.")
+                                       for s in voters])
+            counts: Counter[str] = Counter()
+            for s, verdict in verdicts.items():
+                counts[verdict.vote] += 3 if g.revealed_mayor(s) else 1
+                g.emit(f"Player {s} voted {verdict.vote}.")
+            if counts["guilty"] <= counts["innocent"]:
+                g.emit(f"Player {defendant} was acquitted.")
+                continue
+            await self.day_chat("last_words", defendant)
+            p = g[defendant]
+            if isinstance(p.role, Jester):
+                p.won = True
+                p.role.haunt = [s for s in voters if verdicts[s].vote != "innocent"]
+            for s in voters:
+                role = g[s].role
+                if isinstance(role, Executioner) and role.target == defendant:
+                    g[s].won = True
+                    g.emit("Your target was hanged. You won.", {s})
+            g.death(defendant, "hanged", p.role.name, p.will)
+            g.succession()
+            return
+
+    async def night(self) -> None:
+        """Open the private rooms, collect legal night choices and resolve dawn."""
+        g = self.game
+        jailor = next((s for s in g.living if isinstance(g[s].role, Jailor)), None)
+        if jailor is None or g.prisoner not in g.living:
+            g.prisoner = None
+        if g.prisoner:
+            pair = [jailor, g.prisoner]
+            g.emit("You are in jail tonight.", {g.prisoner})
+            await self.chat("night", Room("Jail", pair, set(pair),
+                                          {jailor: "Jailor"}), night=True)
+        free = [s for s in g.living if s != g.prisoner]
+        mafia = [s for s in free if g[s].role.faction == "Mafia"]
+        if len(mafia) > 1:
+            await self.chat("night", Room("Mafia", mafia, set(mafia)), night=True)
+        dead = [s for s in g.players if not g[s].alive]
+        mediums = [s for s in free if isinstance(g[s].role, Medium)]
+        if dead:
+            members = dead + mediums
+            await self.chat("night", Room("Dead chat", members, set(members),
+                                          {s: "Medium" for s in mediums}), night=True)
+        for s in dead:
+            role = g[s].role
+            if isinstance(role, Medium) and role.seance_target in g.living:
+                pair = [s, role.seance_target]
+                await self.chat("night", Room("Seance", pair, set(pair),
+                                              {s: "Medium"}), night=True)
+                role.seance_target = None
+                role.charges = 0
+        g.phase = "night actions"
+        turns: list[Turn] = []
+        for s, p in g.players.items():
+            role = p.role
+            if not role.schema or (not p.alive and not isinstance(role, Jester)):
+                continue
+            targets = role.targets(g, s)
+            if s == g.prisoner:
+                targets = []
+            if not targets and not (s == g.prisoner and isinstance(role, SerialKiller)):
+                continue
+            prompt = f"Choose your night action. Legal targets: {targets}, or null."
+            if issubclass(role.schema, Pair):
+                prompt += f" Legal second targets: {role.second_targets(g, s)}."
+                if role.distinct_targets:
+                    prompt += " Choose distinct targets, or leave both null."
+            turns.append(self.turn(s, role.schema, prompt, player_tools(g, s, False)))
+        choices = await self.ask(turns)
+        for s, choice in choices.items():
+            role = g[s].role
+            if not role.check(g, s, choice):
+                g.emit("Illegal target selection. Your action passes.", {s})
+                choices[s] = role.schema()
+            elif choice.target is not None:
+                g.emit(f"Player {s} selected Player {choice.target}.", {s})
+        Night(g, choices).run()
+
+    def outcome(self) -> str | None:
+        """Return a victorious faction, independent ending or inactivity draw."""
+        g = self.game
+        factions = {g[s].role.name if g[s].role.alignment == "Neutral Killing"
+                    else g[s].role.faction for s in g.living
+                    if g[s].role.alignment != "Neutral Evil"}
+        if len(factions) == 1:
+            return next(iter(factions))
+        if not factions:
+            return "Neutrals" if any(p.won or (p.alive and p.role.name == "Witch")
+                                     for p in g.players.values()) else "Draw"
+        # shortcut: unresolved duels play out until the inactivity draw
+        if g.day >= 4 and g.day - g.last_death_day >= 3:
+            return "Draw"
+        return None
+
+    async def run(self) -> str:
+        """Run until victory or draw and announce all winning seats."""
+        g = self.game
+        while (result := self.outcome()) is None:
+            await self.day_chat("opening" if g.day == 1 else "discussion")
+            if g.day > 1:
+                await self.trials()
+                if self.outcome() is not None:
+                    continue
+            # a final daytime opportunity also supports configurations with no chat
+            g.phase = "dusk"
+            turns = [self.turn(s, Response, "Finalize your optional daytime ability "
+                               "using its tool, then finish.", player_tools(g, s, True))
+                     for s, p in g.players.items()
+                     if (p.alive or isinstance(p.role, Medium))
+                     and p.role.day_tool(g, s) is not None]
+            await self.ask(turns)
+            await self.night()
+        winners = [s for s, p in g.players.items() if p.won or
+                   result in {p.role.faction, p.role.name} or
+                   (p.alive and p.role.name == "Witch" and result not in {"Draw", "Town"})]
+        g.phase = "end"
+        g.emit(f"{result}. Winning seats: {winners}.")
+        return result

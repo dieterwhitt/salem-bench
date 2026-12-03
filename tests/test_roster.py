@@ -1,4 +1,5 @@
-# codex, 2026-12-03
+# dieter whittngham
+# 12/03/2026
 import unittest
 from collections import Counter
 from random import Random

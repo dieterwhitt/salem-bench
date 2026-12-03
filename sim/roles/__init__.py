@@ -1,4 +1,5 @@
-# codex, 2026-12-03
+# dieter whittngham
+# 12/03/2026
 from .ambusher import Ambusher
 from .arsonist import Arsonist
 from .blackmailer import Blackmailer
