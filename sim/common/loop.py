@@ -105,11 +105,11 @@ class Loop:
                 return
             readers = {n for n in g.living if isinstance(g[n].role, Blackmailer)}
             g.emit(f"Player {s} whispered to Player {dest}.")
-            g.emit(f"Whisper to Player {dest}: ", readers | {s, dest},
-                   content=line.text, speaker=s)
+            g.emit(f"Player {s} to Player {dest}: ", readers | {s, dest},
+                   content=line.text, channel="Whisper")
         elif room.floor is None or s == room.floor:
             g.emit("", room.audience, content=line.text, speaker=s,
-                   alias=room.aliases.get(s))
+                   alias=room.aliases.get(s), channel=room.name)
 
     async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
         """Bid from one shared instant, then speak with freshly updated views."""
@@ -137,7 +137,7 @@ class Loop:
         """Run public and dead channels during a day chat phase."""
         g = self.game
         talkers = [s for s in g.living if not g[s].silenced]
-        await self.chat(phase, Room("Town", talkers, floor=floor))
+        await self.chat(phase, Room("Town chat", talkers, floor=floor))
         dead = [s for s in g.players if not g[s].alive]
         if dead:
             await self.chat(phase, Room("Dead chat", dead, set(dead)))
@@ -200,12 +200,12 @@ class Loop:
         if g.prisoner:
             pair = [jailor, g.prisoner]
             g.emit("You are in jail tonight.", {g.prisoner})
-            await self.chat("night", Room("Jail", pair, set(pair),
+            await self.chat("night", Room("Jailor chat", pair, set(pair),
                                           {jailor: "Jailor"}), night=True)
         free = [s for s in g.living if s != g.prisoner]
         mafia = [s for s in free if g[s].role.faction == "Mafia"]
         if len(mafia) > 1:
-            await self.chat("night", Room("Mafia", mafia, set(mafia)), night=True)
+            await self.chat("night", Room("Mafia chat", mafia, set(mafia)), night=True)
         dead = [s for s in g.players if not g[s].alive]
         mediums = [s for s in free if isinstance(g[s].role, Medium)]
         if dead:
@@ -216,7 +216,7 @@ class Loop:
             role = g[s].role
             if isinstance(role, Medium) and role.seance_target in g.living:
                 pair = [s, role.seance_target]
-                await self.chat("night", Room("Seance", pair, set(pair),
+                await self.chat("night", Room("Medium seance", pair, set(pair),
                                               {s: "Medium"}), night=True)
                 role.seance_target = None
                 role.charges = 0

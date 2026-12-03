@@ -23,6 +23,7 @@ from sim.common.loop import Loop, player_tools
 from sim.common.prompts import prompt
 from sim.common.roster import draw_roster
 from sim.common.settings import Settings, load_connections
+from sim.logs import terminal_line
 
 
 async def run(args: argparse.Namespace) -> None:
@@ -36,7 +37,7 @@ async def run(args: argparse.Namespace) -> None:
     def display(event: Event) -> None:
         """Stream only entries visible from the selected perspective."""
         if (line := event.render(args.player)) is not None:
-            print(line, flush=True)
+            print(terminal_line(line), flush=True)
 
     if args.smoke_test:
         game = Game(players, settings, rng, display)

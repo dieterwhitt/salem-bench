@@ -22,6 +22,7 @@ class Event:
     text: str # what an authorized player sees
     spectator: str # includes role labels and the identity of anonymous speakers
     audience: frozenset[int] | None # none is public, empty is spectator only
+    channel: str | None = None # chat room, absent for game notices
 
     def render(self, seat: int | None) -> str | None:
         """Label the audience without disclosing other private recipients to players."""
@@ -37,7 +38,8 @@ class Event:
             return None
         line = self.spectator if seat is None else self.text
         body = "\n    ".join(line.splitlines())
-        return f"[{self.day} {self.phase}] [{audience}] {body}"
+        channel = f" [{self.channel}]" if self.channel else ""
+        return f"[{self.day} {self.phase}] [{audience}]{channel} {body}"
 
 
 class Game:
@@ -95,7 +97,8 @@ class Game:
         self.emit(f"---------------- {period} {self.day} ----------------")
 
     def emit(self, text: str, audience=None, *, content: str = "",
-             speaker: int | None = None, alias: str | None = None) -> None:
+             speaker: int | None = None, alias: str | None = None,
+             channel: str | None = None) -> None:
         """Annotate system names for spectators and leave authored text verbatim."""
         def label(match: re.Match) -> str:
             seat = int(match[1])
@@ -106,7 +109,7 @@ class Game:
         spectator = re.sub(r"\bPlayer (\d+)\b", label, prefix + text)
         event = Event(self.day, self.phase, public + text + content,
                       spectator + content,
-                      None if audience is None else frozenset(audience))
+                      None if audience is None else frozenset(audience), channel)
         self.events.append(event)
         if self.on_event:
             self.on_event(event)

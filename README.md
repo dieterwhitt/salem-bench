@@ -35,6 +35,17 @@ With `--player`, the terminal shows that player's view and the file still
 contains the full spectator transcript, including whispers and role assignments.
 Redirect stdout to save the player view separately.
 
+Chat lines identify their channel, including Jailor chat, Mafia chat, Dead chat,
+Medium seances and whispers. At night a living Medium speaks in Dead chat.
+The terminal colors phase, audience and channel labels. To read a saved
+transcript in color, pass its path to the viewer:
+
+```bash
+uv run python -m sim.logs logs/game-EXAMPLE.log
+```
+
+The viewer works offline. Set `NO_COLOR=1` for plain terminal output.
+
 A full game can make hundreds of paid model calls. In each chat cycle, every
 eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
 To run the rules and agent-loop tests offline, use

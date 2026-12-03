@@ -2,6 +2,9 @@
 # 12/03/2026
 import argparse
 import io
+import os
+import re
+import sys
 import unittest
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -9,10 +12,25 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from sim.common.game import Event
+from sim.logs import CHANNEL_COLORS, terminal_line
 from sim.main import run
 
 
 class TranscriptTests(unittest.IsolatedAsyncioTestCase):
+    def test_channel_colors_only_style_labels_on_a_terminal(self):
+        with (patch.object(sys.stdout, "isatty", return_value=True),
+              patch.dict(os.environ, {"TERM": "xterm", "NO_COLOR": ""})):
+            for channel, color in CHANNEL_COLORS.items():
+                line = f"[1 night] [to Player 1] [{channel}] Message."
+                styled = terminal_line(line)
+                self.assertIn(f"\x1b[1;{color}m", styled)
+                self.assertTrue(styled.endswith("\x1b[0m Message."))
+                self.assertEqual(re.sub(r"\x1b\[[\d;]+m", "", styled), line)
+            with patch.dict(os.environ, {"NO_COLOR": "1"}):
+                self.assertEqual(terminal_line(line), line)
+            with patch.object(sys.stdout, "isatty", return_value=False):
+                self.assertEqual(terminal_line(line), line)
+
     def test_private_audience_preserves_anonymity_and_multiline_text(self):
         event = Event(1, "night", "Jailor: claim?\nYour will?",
                       "Player 3 (Jailor): claim?\nYour will?", frozenset({3, 7}))
