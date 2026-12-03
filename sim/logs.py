@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-LABELS = re.compile(r"^\[\d+ ([a-z ]+)\] \[([^]\n]+)\](?: \[([\w ]+)\])?")
+LABELS = re.compile(r"^\[\d+ ([a-z_ ]+)\] \[([^]\n]+)\](?: \[([\w ]+)\])?")
 CHANNEL_COLORS = {
     "Town chat": 32,
     "Mafia chat": 31,
@@ -15,10 +15,35 @@ CHANNEL_COLORS = {
     "Medium seance": 95,
     "Whisper": 36,
 }
+PLAYER_ACTION = re.compile(r"^Player \d+(?: \([\w ]+\))? (?:voted )?([^.\n]+)\.")
+RESULT_COLORS: dict[str, int] = {
+    "guilty": 31, "innocent": 32, "abstain": 33,
+    "is on trial": 33, "was acquitted": 32,
+}
+
+
+def bold(text: str, color: int) -> str:
+    """Apply a terminal color to one span and reset it afterward."""
+    return f"\x1b[1;{color}m{text}\x1b[0m"
+
+
+def highlight_result(body: str, phase: str) -> str:
+    """Color decisive words in a public game notice, preserving its text."""
+    if phase == "end":
+        winner, separator, seats = body.partition(". Winning seats:")
+        if separator:
+            return bold(winner, 35) + separator + seats
+    if action := PLAYER_ACTION.match(body):
+        phrase = action[1]
+        color = 31 if phrase.startswith("died (") else RESULT_COLORS.get(phrase)
+        if color is not None:
+            start, end = action.span(1)
+            return body[:start] + bold(phrase, color) + body[end:]
+    return body
 
 
 def terminal_line(line: str) -> str:
-    """Highlight event labels on a color terminal, preserving redirected text."""
+    """Highlight labels and public results on a color terminal."""
     if not sys.stdout.isatty() or os.getenv("NO_COLOR") or os.getenv("TERM") == "dumb":
         return line
     # only the renderer should be able to send terminal control sequences
@@ -32,7 +57,10 @@ def terminal_line(line: str) -> str:
     if audience != "public":
         color = 36
     color = CHANNEL_COLORS.get(channel, color)
-    return f"\x1b[1;{color}m{labels[0]}\x1b[0m{line[labels.end():]}"
+    body = line[labels.end():]
+    if audience == "public" and channel is None and body.startswith(" "):
+        body = " " + highlight_result(body[1:], phase)
+    return bold(labels[0], color) + body
 
 
 def main() -> None:

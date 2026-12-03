@@ -40,6 +40,31 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                          "Jailor: claim?\n    Your will?")
         self.assertIsNone(event.render(2))
 
+    def test_official_results_in_live_and_saved_lines(self):
+        def check(phase: str, body: str, phrase: str, color: int) -> None:
+            """Verify the highlight and exact text for live and file input."""
+            for ending in ("", "\n"):
+                line = f"[4 {phase}] [public] {body}{ending}"
+                styled = terminal_line(line)
+                self.assertIn(f"\x1b[1;{color}m{phrase}\x1b[0m", styled)
+                self.assertEqual(re.sub(r"\x1b\[[\d;]+m", "", styled), line)
+
+        with (patch.object(sys.stdout, "isatty", return_value=True),
+              patch.dict(os.environ, {"TERM": "xterm", "NO_COLOR": ""})):
+            check("verdict", "Player 1 (Jailor) voted guilty.", "guilty", 31)
+            check("verdict", "Player 2 voted innocent.", "innocent", 32)
+            check("verdict", "Player 3 voted abstain.", "abstain", 33)
+            check("nomination", "Player 4 is on trial.", "is on trial", 33)
+            check("verdict", "Player 4 was acquitted.", "was acquitted", 32)
+            check("last_words", "Player 4 died (hanged). Role: Jester.",
+                  "died (hanged)", 31)
+            check("dawn", "Player 5 died (Mafia). Role: Doctor.", "died (Mafia)", 31)
+            check("end", "Town. Winning seats: [1, 2].", "Town", 35)
+            for line in ("[4 verdict] [public] [Town chat] Player 2 voted guilty.",
+                         "[4 dawn] [public] Player 2's will: Player 1 voted guilty.",
+                         "    Player 1 voted guilty."):
+                self.assertNotIn("\x1b[1;31mguilty", terminal_line(line))
+
     async def test_each_game_keeps_its_full_transcript(self):
         async def decide(turn):
             """Have the jailor select a prisoner and let other decisions pass."""

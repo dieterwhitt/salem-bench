@@ -37,10 +37,10 @@ With `--player`, the terminal shows that player's view and the file still
 contains the full spectator transcript, including whispers and role assignments.
 Redirect stdout to save the player view separately.
 
-Chat lines identify their channel, including Jailor chat, Mafia chat, Dead chat,
-Medium seances and whispers. At night a living Medium speaks in Dead chat.
-The terminal colors phase, audience and channel labels. Try the scripted
-example below, or replace its path with any saved game log.
+Chat lines have colored channel labels. In official notices, **guilty** and
+deaths appear red, **innocent** and acquittals green, and **abstain** and the
+start of a trial yellow. The final game outcome appears magenta. Try the
+scripted example below, or replace its path with any saved game log.
 
 ```bash
 uv run python -m sim.logs docs/log-example.txt
@@ -48,7 +48,7 @@ uv run python -m sim.logs docs/log-example.txt
 
 The viewer works offline. Set `NO_COLOR=1` for plain terminal output.
 
-![Spectator log showing Jailor chat, Mafia chat, a Medium seance and the dawn roster](docs/log-preview.png)
+![Spectator log showing private night chats, the dawn roster and a trial with all three verdict colors](docs/log-preview.png)
 
 A full game can make hundreds of paid model calls. In each chat cycle, every
 eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
@@ -82,15 +82,48 @@ models:
 
 ## Game rules
 
-The simulator uses the classic role pool and the slot list in the project spec.
-The first day has discussion only. Later days can have up to three trials and
-one hanging. Night decisions resolve together. The graveyard displays the role
-announced at death, which a Janitor can hide or a Forger can replace. Scratch
-space stays private after death.
+### Chat cycles
 
-Game time advances in rounds. Players submit one nomination per ballot. When
-competing factions remain, the engine resolves ranked two-player stalemates.
-Two deathless day/night cycles can produce a draw from day seven onward.
+One cycle gives each eligible speaker in a room one turn. Everyone first bids
+`EARLY`, `MIDDLE` or `LATE` at the same time. The game shuffles ties, then asks
+each speaker in order to send one message, whisper where allowed, or pass.
+Later speakers can see earlier messages they were allowed to hear.
+
+| Phase | Default cycles | Who gets to speak or act |
+| --- | ---: | --- |
+| Day 1 opening | 1 | The living can speak publicly or whisper, then the game goes to dusk. |
+| Dawn, Day 2 onward | 0 | The game announces deaths and shows spectators the survivors. |
+| Discussion | 3 | The living can speak publicly or whisper. |
+| Voting | 2 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
+| Defense | 2 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |
+| Judgement | 2 | The floor reopens, including to the defendant. After chat, the other living players vote guilty, innocent or abstain. |
+| Last words | 1 | If guilty votes outweigh innocent votes, the defendant gets the floor once more before hanging. A tie or innocent majority acquits and voting can reopen. |
+| Dusk | 0 | One final chance to use a daytime ability, such as choosing a prisoner. |
+
+A revealed Mayor's nominations and verdicts count triple. A day allows up to
+three trials and one hanging. Blackmailed players can vote but cannot chat
+during the day. When anyone is dead, the dead get their own separate room for
+the same number of cycles in each daytime chat phase.
+
+### Who can talk at night
+
+Each active room gets **2 cycles** by default, in the order below. There is
+no public town chat or ordinary whispering at night.
+
+| Room | Who can talk |
+| --- | --- |
+| Jailor chat | The Jailor and their prisoner. The prisoner sees the speaker as “Jailor.” |
+| Mafia chat | Living, unjailed Mafia, when at least two are available. |
+| Dead chat | All dead players, plus unjailed living Mediums. A living Medium speaks as “Medium.” |
+| Medium seance | A dead Medium and one chosen living player, once per Medium per game. The living player sees “Medium.” |
+
+After the rooms finish, eligible players choose night actions privately and
+simultaneously. The game resolves them in role order and advances to dawn.
+
+The graveyard shows the role announced at death, which a Janitor can hide or a
+Forger can replace. Scratch space stays private after death. The engine resolves
+ranked two-player stalemates. Two deathless day/night cycles can produce a draw
+from day seven onward.
 
 See the [project spec](docs/salem-sim.md) and
 [numbered implementation notes](docs/agent-loop-notes.md).

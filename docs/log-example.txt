@@ -8,3 +8,12 @@
 [4 dawn] [public] ---------------- Day 4 ----------------
 [4 dawn] [public] Player 12 (Lookout) died (Mafia). Role: Lookout.
 [4 dawn] [spectator only] Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
+[4 nomination] [public] Player 1 (Jailor) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 2 (Sheriff) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 3 (Doctor) nominated Player 4 (Mafioso).
+[4 nomination] [public] Player 4 (Mafioso) is on trial.
+[4 verdict] [public] Player 1 (Jailor) voted guilty.
+[4 verdict] [public] Player 2 (Sheriff) voted guilty.
+[4 verdict] [public] Player 3 (Doctor) voted abstain.
+[4 verdict] [public] Player 5 (Godfather) voted innocent.
+[4 last_words] [public] Player 4 (Mafioso) died (hanged). Role: Mafioso.
