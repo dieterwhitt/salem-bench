@@ -1,19 +1,104 @@
 # dieter whittngham
 # 12/03/2026
+import sys
+from asyncio import sleep
 from collections.abc import Iterator
 from contextlib import contextmanager
+from email.utils import parsedate_to_datetime
+from random import uniform
+from time import time
+from typing import TextIO
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import wrap_model_call
 from langchain.agents.structured_output import ToolStrategy
+from langchain_core.exceptions import ModelAPIError, ModelError
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from langsmith import Client, tracing_context
+from openai import APIConnectionError, APIStatusError, OpenAIError
+from openai.types.responses import ResponseError
 
 from sim.common.actions import Response
 from sim.common.loop import Turn
 from sim.common.prompts import system_prompt
 from sim.common.settings import Connection, LangSmith, required_secret, secret_values
 from sim.common.stats import GameStats
+
+MODEL_REQUEST_ATTEMPTS = 4 # the initial request plus three retries
+
+
+class ProviderFailure(RuntimeError):
+    """A terminal model failure already recorded in the operator's logs."""
+
+
+def response_failure(error: ValueError) -> ModelError | None:
+    """Recognize a provider error returned inside a successful HTTP response."""
+    body = error.args[0] if error.args else None
+    if isinstance(body, ResponseError):
+        body = body.model_dump()
+    if not isinstance(body, dict) or not isinstance(body.get("message"), str):
+        return None
+    code = body.get("code") or body.get("type")
+    message = f"{code}: {body['message']}" if code else body["message"]
+    if code in ("server_error", "rate_limit_exceeded", "vector_store_timeout"):
+        return ModelAPIError(message)
+    return ModelError(message)
+
+
+def retry_delay(error: Exception, attempt: int) -> float | None:
+    """Return the wait for a temporary failure, or stop on a permanent error."""
+    if isinstance(error, APIStatusError):
+        headers = error.response.headers
+        retry_hint = headers.get("x-should-retry")
+        no_quota = "insufficient_quota" in (error.code, error.type)
+        if no_quota or retry_hint == "false":
+            # repeating a request cannot restore an exhausted balance
+            return None
+        if (error.status_code not in {408, 409, 429} and error.status_code < 500
+                and retry_hint != "true"):
+            return None
+        if value := headers.get("retry-after-ms") or headers.get("retry-after"):
+            # providers can specify milliseconds, seconds or an http date
+            try:
+                unit = 1000 if headers.get("retry-after-ms") else 1
+                seconds = float(value) / unit
+            except ValueError:
+                try:
+                    seconds = parsedate_to_datetime(value).timestamp() - time()
+                except (TypeError, ValueError, OverflowError):
+                    seconds = 0
+            if seconds > 0:
+                return seconds if seconds <= 120 else None
+    elif not (isinstance(error, APIConnectionError)
+              or isinstance(error, ModelError) and error.is_retryable):
+        return None
+    # spread simultaneous seats across the backoff window
+    return 2 ** (attempt - 1) * uniform(0.75, 1)
+
+
+def provider_message(error: Exception, profile: Connection) -> str:
+    """Extract the provider's explanation and redact connection credentials."""
+    detail = str(error)
+    if isinstance(error, APIStatusError):
+        body = error.body
+        if isinstance(body, dict):
+            detail = body.get("message") or error.message
+        elif isinstance(body, str) and body.strip():
+            detail = body
+        code = f" ({error.code})" if error.code else ""
+        detail = f"HTTP {error.status_code}{code}: {detail}"
+    elif isinstance(error, APIConnectionError):
+        cause = error
+        while isinstance(cause, APIConnectionError) and cause.__cause__:
+            cause = cause.__cause__
+        if cause is not error and str(cause) != detail:
+            detail = f"{detail} {cause}"
+    for value in (profile.base_url.get_secret_value().rstrip("/"),
+                  profile.api_key.get_secret_value()):
+        if value:
+            detail = detail.replace(value, "[redacted]")
+    return "".join(c if c.isprintable() else " " for c in detail)
 
 
 @contextmanager
@@ -39,19 +124,49 @@ class Agents:
     """Run independent LangChain turns on the configured model connections."""
 
     def __init__(self, connections: dict[str, Connection],
-                 stats: GameStats | None = None):
+                 stats: GameStats | None = None, error_log: TextIO | None = None):
+        self.connections = connections # credentials to redact from diagnostics
+        self.error_log = error_log # optional spectator transcript for this game
         self.stats = stats # optional per-seat provider usage for a game report
         self.models = { # shared clients, with a new conversation for each turn
             name: ChatOpenAI(model=name,
                              base_url=profile.base_url.get_secret_value(),
-                             api_key=profile.api_key, timeout=60, max_retries=1)
+                             api_key=profile.api_key, timeout=60, max_retries=0)
             for name, profile in connections.items()
         }
 
     async def decide(self, turn: Turn) -> Response:
         """Offer seat-scoped tools and require one typed final decision."""
+        @wrap_model_call
+        async def retry_request(request, handler):
+            """Retry only this model request so completed tools run once."""
+            for attempt in range(1, MODEL_REQUEST_ATTEMPTS + 1):
+                try:
+                    return await handler(request)
+                except (OpenAIError, ModelError, ValueError) as error:
+                    if not isinstance(error, (OpenAIError, ModelError)):
+                        # langchain wraps in-band provider errors in a value error
+                        if (failure := response_failure(error)) is None:
+                            raise
+                        error = failure
+                    delay = (retry_delay(error, attempt)
+                             if attempt < MODEL_REQUEST_ATTEMPTS else None)
+                    action = ("stopping" if delay is None
+                              else f"retry in {delay:.1f}s")
+                    message = provider_message(error, self.connections[turn.model])
+                    line = (f"[provider] Player {turn.seat} ({turn.model}), "
+                            f"attempt {attempt}/{MODEL_REQUEST_ATTEMPTS}, "
+                            f"{action}: {message}")
+                    print(line, file=sys.stderr, flush=True)
+                    if self.error_log is not None:
+                        print(line, file=self.error_log, flush=True)
+                    if delay is None:
+                        raise ProviderFailure(line) from None
+                    await sleep(delay)
+
         agent = create_agent(self.models[turn.model], tools=turn.tools,
                              system_prompt=system_prompt(),
+                             middleware=[retry_request],
                              response_format=ToolStrategy(turn.schema))
         message = turn.observation + "\n\n" + turn.instruction
         result = await agent.ainvoke({"messages": [{"role": "user",

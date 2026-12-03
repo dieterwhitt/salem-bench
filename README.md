@@ -71,6 +71,13 @@ A full run starts with status `running` and writes `completed` at the end.
 If it exits on an exception or keyboard interrupt, it writes `incomplete`
 with the counts so far. The smoke test exercises one turn separately.
 
+Temporary provider errors get up to three retries per model request, including
+requests made after a tool runs. Completed tools run only once. Each failed
+attempt writes the seat, model, attempt number and provider message to stderr
+and, during a full game, to `spectator.log`. Retries use backoff and honor
+provider retry delays up to two minutes. Invalid credentials, exhausted quota
+and provider instructions to stop cause an immediate failure.
+
 Chat lines have colored channel labels. In official notices, **guilty** and
 deaths appear red, **innocent** and acquittals green, and **abstain** and the
 start of a trial yellow. The final game outcome appears magenta. Try the

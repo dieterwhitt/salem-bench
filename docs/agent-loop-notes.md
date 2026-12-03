@@ -36,6 +36,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 24. Made the setup and dawn survivor summaries spectator-only. Verified that player prompts get the current roster through `living_seats` without a second copy in their event history.
 25. Grouped consecutive matching event headers in each agent's visible history. A three-day offline comparison with the configured chat cycles used 24.3% fewer estimated prompt-text tokens across the same 804 turns.
 26. Added per-game result directories with spectator and player transcripts and JSON stats for outcomes, usage, votes, teammate whispers and deaths. All 31 offline tests passed. The live usage check requires a populated `MODEL_API_KEY`.
+27. Added three retries for temporary model failures and redacted error messages in stderr and the spectator log. All 34 offline tests passed. A local endpoint verified recovery after a tool call and an incomplete game after retry exhaustion.
 
 ## Future LLM game reviewer
 

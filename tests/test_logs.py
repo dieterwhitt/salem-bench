@@ -10,8 +10,12 @@ import unittest
 from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
+from langchain_core.exceptions import ModelAuthenticationError
+from langchain_openai import ChatOpenAI
+
+from sim.common.agent import ProviderFailure
 from sim.common.game import Event
 from sim.logs import CHANNEL_COLORS, terminal_line
 from sim.main import run
@@ -135,21 +139,25 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Alive (", player.getvalue())
 
     async def test_failed_game_writes_partial_stats_and_transcripts(self):
-        async def fail(turn):
-            """Simulate a failed agent request on the first bid."""
-            raise RuntimeError("provider failed")
-
         args = argparse.Namespace(config=Path("config.yaml"), seed=1,
                                   player=None, smoke_test=False)
+        fail = AsyncMock(side_effect=ModelAuthenticationError("Invalid test key"))
+        env: dict[str, str] = {"MODEL_API_KEY": "fake-key",
+                               "MODEL_BASE_URL": "http://localhost"}
         with TemporaryDirectory() as directory, chdir(directory):
             args.config.write_text("{}\n")
-            with (patch("sim.main.load_connections", return_value={}),
-                  patch("sim.main.Agents") as agents, redirect_stderr(io.StringIO()),
+            with (patch.dict(os.environ, env),
+                  patch.object(ChatOpenAI, "ainvoke", fail),
+                  redirect_stderr(io.StringIO()) as stderr,
                   redirect_stdout(io.StringIO())):
-                agents.return_value.decide = fail
-                with self.assertRaisesRegex(RuntimeError, "provider failed"):
+                with self.assertRaisesRegex(ProviderFailure, "Invalid test key"):
                     await run(args)
             path = next(Path("results").iterdir())
+            self.assertIn("stopping: Invalid test key", stderr.getvalue())
+            self.assertIn("stopping: Invalid test key",
+                          (path / "spectator.log").read_text())
+            for player_log in (path / "players").glob("*.log"):
+                self.assertNotIn("Invalid test key", player_log.read_text())
             report = json.loads((path / "stats.json").read_text())
             self.assertEqual(report["status"], "incomplete")
             self.assertIsNone(report["summary"]["outcome"])

@@ -16,10 +16,8 @@ if __package__ in (None, ""):
     # allow direct execution as well as python -m sim.main
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from openai import APIConnectionError, APIStatusError
-
 from sim.common.actions import Bid
-from sim.common.agent import Agents, agent_tracing
+from sim.common.agent import Agents, ProviderFailure, agent_tracing
 from sim.common.game import Event, Game
 from sim.common.loop import Loop, player_tools
 from sim.common.prompts import prompt
@@ -93,7 +91,7 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
         game.stats.save(stats_path, seed, "running")
         status = "incomplete"
         try:
-            agents = Agents(connections, game.stats)
+            agents = Agents(connections, game.stats, error_log=spectator)
             await Loop(game, agents.decide).run()
             status = "completed"
         finally:
@@ -111,11 +109,9 @@ def main() -> None:
                         help="test one live agent turn with the scratch tool")
     try:
         asyncio.run(run(parser.parse_args()))
-    except APIStatusError as error:
-        parser.exit(1, f"Model provider returned HTTP {error.status_code} "
-                    f"({error.code or 'API error'}).\n")
-    except APIConnectionError:
-        parser.exit(1, "Could not connect to the configured model provider.\n")
+    except ProviderFailure:
+        # the failed model request already logged its diagnostic
+        parser.exit(1)
 
 
 if __name__ == "__main__":
