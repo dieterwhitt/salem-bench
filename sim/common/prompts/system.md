@@ -23,6 +23,7 @@ the instructions for the current phase and finish with its structured response.
 ## Ranked role reference
 
 These cards describe every role eligible for the draw. Each card addresses
-the player who holds that role. Your private player view identifies yours.
+the player who holds that role. The “Your Role” line in your private player
+view identifies your current role.
 
 {role_cards}

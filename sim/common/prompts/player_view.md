@@ -1,6 +1,6 @@
 You are Player {seat}. It is day {day}, phase {phase}.
 
-{role_card}
+Your Role: {role_name}
 
 ## Your view of the board
 

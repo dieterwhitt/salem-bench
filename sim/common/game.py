@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from random import Random
 from typing import Literal
 
-from sim.common.prompts import prompt, role_card
+from sim.common.prompts import prompt
 from sim.common.roster import Player
 from sim.common.settings import Settings
 from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
@@ -148,7 +148,7 @@ class Game:
         events = [line for e in self.events if e.day >= self.day - 1
                   if (line := e.render(seat)) is not None]
         return prompt("player_view", seat=seat, day=self.day, phase=self.phase,
-                      role_card=role_card(type(role)),
+                      role_name=role.name,
                       board=json.dumps(board, ensure_ascii=False),
                       events="\n".join(events))
 

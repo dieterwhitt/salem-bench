@@ -37,7 +37,7 @@ class RosterTests(unittest.TestCase):
             draw_roster(Random(1), Models(override=ModelOverride(
                 role="Vampire", model="special")))
 
-    def test_every_seat_receives_its_markdown_role_card(self):
+    def test_private_role_names_and_shared_role_cards(self):
         from sim.common.game import Game
         from sim.common.prompts import ROLE_DIR, system_prompt
         from sim.common.settings import Settings
@@ -49,6 +49,9 @@ class RosterTests(unittest.TestCase):
             seat = next(s for s in players if players[s].model == "special")
             module = role.__module__.rsplit(".", 1)[-1]
             card = (ROLE_DIR / module / "prompt.md").read_text().strip()
-            self.assertTrue(card.startswith(f"# {role.name}\n"))
-            self.assertIn(card, game.context(seat))
+            heading, body = card.split("\n", 1)
+            self.assertEqual(heading, f"# {role.name}")
+            view = game.context(seat)
+            self.assertIn(f"Your Role: {role.name}\n\n## Your view of the board", view)
+            self.assertNotIn(body.strip(), view)
             self.assertEqual(system_prompt().count(card), 1)

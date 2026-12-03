@@ -1,8 +1,8 @@
 # Town of Salem simulator
 
-Run a 15-player Classic Ranked game with LangChain agents. Every agent receives
-the public ranked role guide along with its own role card, legal decisions,
-private notes and filtered event history.
+Run a 15-player Classic Ranked game with LangChain agents. The shared system
+prompt includes every eligible role card. Each private turn gives the player
+their current role name, board state, visible events and phase instructions.
 
 Edit a role's `prompt.md` in [sim/roles](sim/roles) to change its card.
 Shared system, player-view and phase templates live in

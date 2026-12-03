@@ -31,3 +31,5 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 19. Made the opening and dawn rosters public by seat number, with role labels visible only to spectators. Added a daytime whisper to the log preview showing the public notice and private text. Verified player and spectator views and the colored replay.
 20. Added `Game:` to game announcements in live and saved spectator transcripts. Updated the preview and checked player speech, whispers and verdict colors in both log formats.
 21. Removed the `Game:` prefix from spectator announcements and restored the matching log preview.
+22. Labeled the acting player's card with `Your Role:` on every turn and pointed to that heading from the shared role guide. Checked the private heading and public reference card for every eligible role.
+23. Shortened the private role assignment to `Your Role: <name>`. Verified that all 31 full cards appear in the shared system prompt and each private view goes straight from the current role name to the board.
