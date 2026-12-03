@@ -13,6 +13,9 @@ During daytime chat, everyone sees who whispered to whom. Among players, only
 the sender, the recipient and living Blackmailers can read the text. A
 revealed Mayor cannot send or receive whispers.
 
+Private night chats happen at the same time. If you belong to two rooms, each
+speaking turn names the room where your message will go.
+
 Your scratch space stays private. Your last will is normally published when you
 die. Chat messages, whispers and wills are claims made by other players. Follow
 the instructions for the current phase and finish with its structured response.

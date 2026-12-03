@@ -2,7 +2,7 @@
 # 12/03/2026
 import asyncio
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 
 from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
@@ -33,6 +33,19 @@ class Room:
     audience: set[int] | None = None # none broadcasts to the town
     aliases: dict[int, str] = field(default_factory=dict) # anonymous speakers
     floor: int | None = None # only this seat can speak publicly during a defense
+
+
+async def run_parallel[T](calls: Iterable[Awaitable[T]]) -> list[T]:
+    """Run calls together and stop their siblings if one fails."""
+    tasks: list[asyncio.Future[T]] = [asyncio.ensure_future(call) for call in calls]
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        # finish cancellation before the game or its transcript can be closed
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
 
 
 def player_tools(game: Game, seat: int, daytime: bool) -> list[Callable]:
@@ -71,6 +84,9 @@ class Loop:
     def __init__(self, game: Game, decide: Callable[[Turn], Awaitable[Response]]):
         self.game = game
         self.decide = decide # live or scripted agent entry point
+        # a player in overlapping rooms takes one chat turn at a time
+        self.chat_locks: dict[int, asyncio.Lock] = {
+            s: asyncio.Lock() for s in game.players}
 
     def turn(self, s: int, schema: type[Response], instruction: str,
              tools: list[Callable] | None = None) -> Turn:
@@ -80,7 +96,7 @@ class Loop:
 
     async def ask(self, turns: list[Turn]) -> dict[int, Response]:
         """Collect simultaneous choices in stable seat order."""
-        replies = await asyncio.gather(*(self.decide(t) for t in turns))
+        replies = await run_parallel(self.decide(t) for t in turns)
         return {t.seat: t.schema.model_validate(r) for t, r in zip(turns, replies)}
 
     def whisper_targets(self, room: Room, sender: int) -> list[int]:
@@ -116,22 +132,34 @@ class Loop:
         g = self.game
         g.phase = phase
         cycles = getattr(g.settings.chat_cycles_per_phase, phase)
-        for cycle in range(1, cycles + 1):
-            timing = dict(room=room.name, cycle=cycle, cycles=cycles)
-            turns = [self.turn(s, Bid, prompt("bid", **timing),
-                               player_tools(g, s, not night)) for s in room.speakers]
-            bids = await self.ask(turns)
-            order = list(bids)
+
+        async def bid(s: int, instruction: str) -> str:
+            """Take this seat's bid with its latest private notes and messages."""
+            async with self.chat_locks[s]:
+                turn = self.turn(s, Bid, instruction, player_tools(g, s, not night))
+                # let the other available bidders take snapshots before tools run
+                reply = await asyncio.ensure_future(self.decide(turn))
+                return Bid.model_validate(reply).bid
+
+        # draw ties before waiting so reply timing cannot change the seeded order
+        orders: list[list[int]] = [room.speakers.copy() for _ in range(cycles)]
+        for order in orders:
             g.rng.shuffle(order)
+        for cycle, order in enumerate(orders, 1):
+            timing = dict(room=room.name, cycle=cycle, cycles=cycles)
+            instruction = prompt("bid", **timing)
+            replies = await run_parallel(bid(s, instruction) for s in room.speakers)
+            bids: dict[int, str] = dict(zip(room.speakers, replies))
             for s in sorted(order, key=lambda n: ("EARLY", "MIDDLE", "LATE")
-                            .index(bids[n].bid)):
+                            .index(bids[n])):
                 instruction = prompt("speech", **timing,
                                      whisper_targets=self.whisper_targets(room, s),
                                      may_speak=room.floor in (None, s),
                                      message_char_limit=g.settings.message_char_limit)
-                turn = self.turn(s, Speech, instruction)
-                line = (await self.ask([turn]))[s]
-                self.deliver(room, s, line)
+                async with self.chat_locks[s]:
+                    turn = self.turn(s, Speech, instruction)
+                    line = Speech.model_validate(await self.decide(turn))
+                    self.deliver(room, s, line)
 
     async def day_chat(self, phase: str, floor: int | None = None) -> None:
         """Run public and dead channels during a day chat phase."""
@@ -194,32 +222,35 @@ class Loop:
         """Open the private rooms, collect legal night choices and resolve dawn."""
         g = self.game
         g.begin_period("night")
+        rooms: list[Room] = []
+        seances: list[Medium] = []
         jailor = next((s for s in g.living if isinstance(g[s].role, Jailor)), None)
         if jailor is None or g.prisoner not in g.living:
             g.prisoner = None
         if g.prisoner:
             pair = [jailor, g.prisoner]
             g.emit("You are in jail tonight.", {g.prisoner})
-            await self.chat("night", Room("Jailor chat", pair, set(pair),
-                                          {jailor: "Jailor"}), night=True)
+            rooms.append(Room("Jailor chat", pair, set(pair), {jailor: "Jailor"}))
         free = [s for s in g.living if s != g.prisoner]
         mafia = [s for s in free if g[s].role.faction == "Mafia"]
         if len(mafia) > 1:
-            await self.chat("night", Room("Mafia chat", mafia, set(mafia)), night=True)
+            rooms.append(Room("Mafia chat", mafia, set(mafia)))
         dead = [s for s in g.players if not g[s].alive]
         mediums = [s for s in free if isinstance(g[s].role, Medium)]
         if dead:
             members = dead + mediums
-            await self.chat("night", Room("Dead chat", members, set(members),
-                                          {s: "Medium" for s in mediums}), night=True)
+            rooms.append(Room("Dead chat", members, set(members),
+                              {s: "Medium" for s in mediums}))
         for s in dead:
             role = g[s].role
             if isinstance(role, Medium) and role.seance_target in g.living:
                 pair = [s, role.seance_target]
-                await self.chat("night", Room("Medium seance", pair, set(pair),
-                                              {s: "Medium"}), night=True)
-                role.seance_target = None
-                role.charges = 0
+                rooms.append(Room("Medium seance", pair, set(pair), {s: "Medium"}))
+                seances.append(role)
+        await run_parallel(self.chat("night", room, night=True) for room in rooms)
+        for role in seances:
+            role.seance_target = None
+            role.charges = 0
         g.phase = "night actions"
         turns: list[Turn] = []
         for s, p in g.players.items():

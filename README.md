@@ -107,8 +107,11 @@ the same number of cycles in each daytime chat phase.
 
 ### Who can talk at night
 
-Each active room gets **2 cycles** by default, in the order below. There is
-no public town chat or ordinary whispering at night.
+The private rooms run at the same time. Each gets **2 cycles** by default.
+A player in two rooms takes one turn at a time across both. For example, a dead
+Medium can talk to the dead and hold a seance during the same night. Spectator
+logs show messages in the order they arrive, with each room labeled. Public town
+chat and ordinary whispers are only available during the day.
 
 | Room | Who can talk |
 | --- | --- |

@@ -150,3 +150,71 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         seance = next(e for e in game.events if e.channel == "Medium seance"
                       and e.text.startswith("Medium:"))
         self.assertNotIn("Player 6", seance.render(7))
+
+    async def test_night_rooms_speak_concurrently_before_night_actions(self):
+        game = board(Jailor, Doctor, Mafioso, Blackmailer, Medium, Medium, Doctor)
+        game.prisoner = 2
+        game.death(6, "test", "Medium", "")
+        game[6].role.seance_target = 7
+        rooms: set[str] = set()
+        active_seats: set[int] = set()
+        all_speaking = asyncio.Event()
+        medium_bids = 0
+        actions = 0
+
+        async def decide(turn: Turn):
+            """Hold the first speaker in each room until all four are speaking."""
+            nonlocal medium_bids, actions
+            if game.phase == "night actions":
+                actions += 1
+                self.assertEqual(sum(e.channel is not None for e in game.events), 16)
+                return turn.schema()
+            s = turn.seat
+            self.assertNotIn(s, active_seats)
+            active_seats.add(s)
+            try:
+                await asyncio.sleep(0)
+                if turn.schema is Bid:
+                    if s == 6:
+                        self.assertIn(f'"your_private_scratch": "{game[s].scratch}"',
+                                      turn.observation)
+                        medium_bids += 1
+                        next(t for t in turn.tools if t.__name__ == "write_scratch")(
+                            f"bid {medium_bids}")
+                    return Bid(bid="EARLY" if s in {1, 3, 5, 7} else "LATE")
+                rooms.add(turn.instruction.split(",", 1)[0])
+                if len(rooms) == 4:
+                    all_speaking.set()
+                await all_speaking.wait()
+                return Speech(kind="message", text="Present.")
+            finally:
+                active_seats.remove(s)
+
+        await asyncio.wait_for(Loop(game, decide).night(), 2)
+        self.assertEqual(medium_bids, 4)
+        self.assertGreater(actions, 0)
+        self.assertEqual(game[6].role.charges, 0)
+
+    async def test_failed_night_chat_cancels_other_rooms(self):
+        game = board(Jailor, Doctor, Mafioso, Blackmailer)
+        game.prisoner = 2
+        mafia_speaking = asyncio.Event()
+        mafia_stopped = asyncio.Event()
+
+        async def decide(turn: Turn):
+            """Fail the jail chat while a Mafia speaker is still waiting."""
+            if turn.schema is Bid:
+                return Bid()
+            if turn.instruction.startswith("Mafia chat"):
+                mafia_speaking.set()
+                try:
+                    await asyncio.Future()
+                finally:
+                    mafia_stopped.set()
+            await mafia_speaking.wait()
+            raise RuntimeError("model unavailable")
+
+        with self.assertRaisesRegex(RuntimeError, "model unavailable"):
+            await asyncio.wait_for(Loop(game, decide).night(), 2)
+        self.assertTrue(mafia_stopped.is_set())
+        self.assertEqual(game.phase, "night")
