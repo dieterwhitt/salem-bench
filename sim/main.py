@@ -2,9 +2,13 @@
 # 12/03/2026
 import argparse
 import asyncio
+import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from random import Random
+from secrets import randbits
+from tempfile import NamedTemporaryFile
 
 if __package__ in (None, ""):
     # allow direct execution as well as python -m sim.main
@@ -24,7 +28,8 @@ from sim.common.settings import Settings, load_connections
 async def run(args: argparse.Namespace) -> None:
     """Start a live ranked game or exercise one real bidding turn."""
     settings = Settings.load(args.config)
-    rng = Random(args.seed)
+    seed = args.seed if args.seed is not None else randbits(63)
+    rng = Random(seed)
     players = draw_roster(rng, settings.models)
     agents = Agents(load_connections(settings.models))
 
@@ -33,9 +38,9 @@ async def run(args: argparse.Namespace) -> None:
         if (line := event.render(args.player)) is not None:
             print(line, flush=True)
 
-    game = Game(players, settings, rng, display)
-    loop = Loop(game, agents.decide)
     if args.smoke_test:
+        game = Game(players, settings, rng, display)
+        loop = Loop(game, agents.decide)
         seat = args.player or 1
         game.phase = "opening"
         turn = loop.turn(seat, Bid, prompt("smoke_test"),
@@ -44,8 +49,26 @@ async def run(args: argparse.Namespace) -> None:
         if game[seat].scratch != "smoke test":
             raise RuntimeError("The live turn did not complete the scratch tool check")
         print(f"Live bid: {result.bid}. Scratch tool verified.")
-    else:
-        await loop.run()
+        return
+
+    directory = Path("logs")
+    directory.mkdir(exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                            prefix=f"game-{stamp}-", suffix=".log",
+                            delete=False) as log:
+        print(f"Game log: {log.name}", file=sys.stderr, flush=True)
+        print(f"Seed: {seed}", file=log)
+        models = {seat: p.model for seat, p in players.items()}
+        print(f"Models by seat: {json.dumps(models)}", file=log)
+
+        def record(event: Event) -> None:
+            """Persist each spectator event before streaming the selected view."""
+            print(event.render(None), file=log, flush=True)
+            display(event)
+
+        game = Game(players, settings, rng, record)
+        await Loop(game, agents.decide).run()
 
 
 def main() -> None:

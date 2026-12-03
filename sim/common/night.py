@@ -221,8 +221,7 @@ class Night:
         for spy, target in self.bugs.items():
             for message in self.feedback[target]:
                 self.info(spy, f"Bug on Player {target}: {message}")
-        game.phase = "dawn"
-        game.day += 1
+        game.begin_period("dawn")
         for seat, causes in deaths.items():
             player = game[seat]
             role, will = player.role.name, player.will

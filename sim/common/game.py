@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from random import Random
+from typing import Literal
 
 from sim.common.prompts import prompt, role_card
 from sim.common.roster import Player
@@ -23,11 +24,20 @@ class Event:
     audience: frozenset[int] | None # none is public, empty is spectator only
 
     def render(self, seat: int | None) -> str | None:
-        """Return this entry for a spectator or an authorized player."""
-        if seat is not None and self.audience is not None and seat not in self.audience:
+        """Label the audience without disclosing other private recipients to players."""
+        if self.audience is None:
+            audience = "public"
+        elif seat is None:
+            names = ", ".join(f"Player {s}" for s in sorted(self.audience))
+            audience = f"to {names}" if names else "spectator only"
+        elif seat in self.audience:
+            # other recipients can include an eavesdropping blackmailer
+            audience = f"to Player {seat}"
+        else:
             return None
         line = self.spectator if seat is None else self.text
-        return f"[{self.day} {self.phase}] {line}"
+        body = "\n    ".join(line.splitlines())
+        return f"[{self.day} {self.phase}] [{audience}] {body}"
 
 
 class Game:
@@ -41,9 +51,10 @@ class Game:
         self.on_event = on_event # optional live transcript sink
         self.events: list[Event] = [] # chronological public and private events
         self.day = 1 # night one follows day one
-        self.phase = "setup"
+        self.phase: str # current phase used to label each event
         self.prisoner: int | None = None # jailor's selection for tonight
         self.last_death_day = 1 # first dawn starting a potentially deathless cycle
+        self.begin_period("setup")
         for seat, player in players.items():
             role = player.role
             self.emit(f"Player {seat} was assigned {role.name}.", {seat})
@@ -74,6 +85,14 @@ class Game:
         """Check the publicly announced triple vote."""
         role = self[seat].role
         return isinstance(role, Mayor) and role.revealed
+
+    def begin_period(self, phase: Literal["setup", "night", "dawn"]) -> None:
+        """Mark every day and night in the transcript, including quiet periods."""
+        if phase == "dawn":
+            self.day += 1
+        self.phase = phase
+        period = "Night" if phase == "night" else "Day"
+        self.emit(f"---------------- {period} {self.day} ----------------")
 
     def emit(self, text: str, audience=None, *, content: str = "",
              speaker: int | None = None, alias: str | None = None) -> None:

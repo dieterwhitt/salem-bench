@@ -193,6 +193,7 @@ class Loop:
     async def night(self) -> None:
         """Open the private rooms, collect legal night choices and resolve dawn."""
         g = self.game
+        g.begin_period("night")
         jailor = next((s for s in g.living if isinstance(g[s].role, Jailor)), None)
         if jailor is None or g.prisoner not in g.living:
             g.prisoner = None

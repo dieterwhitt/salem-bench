@@ -22,8 +22,18 @@ uv run python -m sim.main --player 7 --seed 1
 
 The first command runs one paid bidding turn and checks a private scratch write.
 The second streams a full game as a spectator. The third starts a new game from
-Player 7's perspective. Redirect stdout to save that view. The seed controls
+Player 7's perspective. The seed controls
 the roster, game effects and bidding ties. Live model replies can vary.
+
+Every game writes its own UTF-8 transcript under `logs/game-*.log` in the
+working directory and prints the path at startup. The file records the seed,
+models by seat, and each spectator event as it happens. Dashed headings mark
+each day and night. Audience labels identify public events and private
+recipients. A completed game ends with its outcome and winning seats.
+
+With `--player`, the terminal shows that player's view and the file still
+contains the full spectator transcript, including whispers and role assignments.
+Redirect stdout to save the player view separately.
 
 A full game can make hundreds of paid model calls. In each chat cycle, every
 eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
