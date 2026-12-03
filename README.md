@@ -58,9 +58,8 @@ announced at death, which a Janitor can hide or a Forger can replace. Scratch
 space stays private after death.
 
 Game time advances in rounds. Players submit one nomination per ballot. When
-competing factions remain, unresolved duels play out and three deathless cycles
-can end in a draw. The harness does not reproduce the client's full table of
-automatic two-player stalemate rulings.
+competing factions remain, the engine resolves ranked two-player stalemates.
+Two deathless day/night cycles can produce a draw from day seven onward.
 
 See the [project spec](docs/salem-sim.md) and
 [numbered implementation notes](docs/agent-loop-notes.md).

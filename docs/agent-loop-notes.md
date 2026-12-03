@@ -17,3 +17,4 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 5. Added simultaneous bids and ballots, ordered speech, whispers, trials, private night rooms, day abilities, succession and victory checks. Tests exercise private transcripts and 60 seeded games through completion.
 6. Connected the CLI to LangChain with player-bound tools and structured responses. A live GPT-6.2 Sol turn used the supplied credentials, saved the requested private note and returned a LATE bid. Added run instructions and documented the inactivity draw used for unresolved duels.
 7. Updated every project Python header to put the requested author and creation date on separate lines, including all tests.
+8. Verified anonymous jail speech, Mafia succession, and Witch control of the Jailor. Added the classic late-game draw and two-player rulings. A mixed live/scripted match also completed with GPT-6.2 Sol handling speech, a target choice, a daytime tool turn and a verdict.

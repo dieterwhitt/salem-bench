@@ -81,3 +81,20 @@ class NightTests(unittest.TestCase):
         self.assertNotIn("appears suspicious", game.context(2))
         self.assertFalse(game[3].alive)
         self.assertTrue(game[4].alive)
+
+    def test_witch_can_only_force_execution_onto_the_prisoner(self):
+        for destination in (2, 3):
+            game = board(Jailor, Doctor, Sheriff, Witch)
+            game.prisoner = game.day = 2
+            Night(game, {1: Target(target=2),
+                         4: Pair(target=1, second=destination)}).run()
+            self.assertEqual(game[2].alive, destination != 2)
+
+    def test_replacement_mafioso_stays_mafioso(self):
+        game = board(Godfather, Mafioso, Janitor, Sheriff)
+        for s in (1, 2):
+            game.death(s, "test", game[s].role.name, "")
+        game.succession([1, 2])
+        self.assertIsInstance(game[3].role, Mafioso)
+        Night(game, {}).run()
+        self.assertIsInstance(game[3].role, Mafioso)

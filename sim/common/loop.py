@@ -184,7 +184,7 @@ class Loop:
                     g[s].won = True
                     g.emit("Your target was hanged. You won.", {s})
             g.death(defendant, "hanged", p.role.name, p.will)
-            g.succession()
+            g.succession([defendant])
             return
 
     async def night(self) -> None:
@@ -240,7 +240,10 @@ class Loop:
                 g.emit("Illegal target selection. Your action passes.", {s})
                 choices[s] = role.schema()
             elif choice.target is not None:
-                g.emit(f"Player {s} selected Player {choice.target}.", {s})
+                detail = f"Player {choice.target}"
+                if isinstance(choice, Pair):
+                    detail += f" and Player {choice.second}"
+                g.emit(f"Player {s} selected {detail}.", {s})
         Night(g, choices).run()
 
     def outcome(self) -> str | None:
@@ -249,13 +252,31 @@ class Loop:
         factions = {g[s].role.name if g[s].role.alignment == "Neutral Killing"
                     else g[s].role.faction for s in g.living
                     if g[s].role.alignment != "Neutral Evil"}
-        if len(factions) == 1:
+        roles = {g[s].role.name: g[s].role for s in g.living}
+        armed = "Vigilante" in roles and roles["Vigilante"].charges
+        witch_can_kill = "Witch" in roles and armed and factions == {"Town"}
+        if len(factions) == 1 and not witch_can_kill:
+            if set(roles) == {"Vigilante", "Witch"} and len(g.living) == 2:
+                return "Witch"
             return next(iter(factions))
         if not factions:
             return "Neutrals" if any(p.won or (p.alive and p.role.name == "Witch")
                                      for p in g.players.values()) else "Draw"
-        # shortcut: unresolved duels play out until the inactivity draw
-        if g.day >= 4 and g.day - g.last_death_day >= 3:
+        if len(g.living) == 2:
+            if "Transporter" in roles and "Mafioso" in roles:
+                return "Town"
+            powerless_jailor = "Jailor" in roles and not roles["Jailor"].charges
+            for killer in ("Arsonist", "Werewolf", "Serial Killer", "Godfather",
+                           "Mafioso"):
+                if killer not in roles:
+                    continue
+                if (powerless_jailor or "Transporter" in roles
+                        or "Tavern Keeper" in roles
+                        or (killer == "Werewolf" and "Veteran" in roles)
+                        or (roles[killer].alignment == "Neutral Killing"
+                            and "Mafia" in factions)):
+                    return "Mafia" if roles[killer].faction == "Mafia" else killer
+        if g.day >= 7 and g.day - g.last_death_day >= 2:
             return "Draw"
         return None
 
@@ -263,6 +284,8 @@ class Loop:
         """Run until victory or draw and announce all winning seats."""
         g = self.game
         while (result := self.outcome()) is None:
+            if g.day >= 6 and g.day - g.last_death_day >= 1:
+                g.emit("If nobody dies by tomorrow, the game will end in a draw.")
             await self.day_chat("opening" if g.day == 1 else "discussion")
             if g.day > 1:
                 await self.trials()

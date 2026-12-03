@@ -87,12 +87,13 @@ class Night:
         action = self.actions[seat]
         if role.name == "Jailor":
             # control can only execute the selected prisoner
-            action.target = next(iter(role.targets(self.game, seat)), None)
+            legal = role.targets(self.game, seat)
+            action.target = destination if destination in legal else None
         elif isinstance(action, Pair):
             if action.second is not None:
                 action.target = destination
-        elif role.charges != 0 and not (
-            isinstance(role, Werewolf) and not self.game.full_moon
+        elif role.charges != 0 or (
+            role.name in {"Bodyguard", "Doctor"} and destination != seat
         ):
             action.target = destination
 
@@ -185,7 +186,6 @@ class Night:
             game[s].framed = False
         self.resolve_attacks()
         game.prisoner = None
-        game.succession()
 
     def resolve_attacks(self) -> None:
         """Settle protection and publish all casualties together at dawn."""
@@ -236,3 +236,4 @@ class Night:
             if seat in self.bloody:
                 will = ""
             game.death(seat, ", ".join(dict.fromkeys(causes)), role, will)
+        game.succession(deaths.keys())

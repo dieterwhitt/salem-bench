@@ -1,7 +1,7 @@
 # dieter whittngham
 # 12/03/2026
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from random import Random
 
@@ -41,7 +41,7 @@ class Game:
         self.day = 1 # night one follows day one
         self.phase = "setup"
         self.prisoner: int | None = None # jailor's selection for tonight
-        self.last_death_day = 0 # used by the inactivity draw
+        self.last_death_day = 1 # first dawn starting a potentially deathless cycle
         for seat, player in players.items():
             role = player.role
             self.emit(f"Player {seat} was assigned {role.name}.", {seat})
@@ -51,6 +51,9 @@ class Game:
                             and p.role.name not in {"Mayor", "Jailor"}]
                 role.target = rng.choice(eligible)
                 self.emit(f"Your target is Player {role.target}.", {seat})
+        mafia = [s for s, p in players.items() if p.role.faction == "Mafia"]
+        for seat in mafia:
+            self.emit(f"Player {seat} is your team's {self[seat].role.name}.", mafia)
 
     def __getitem__(self, seat: int) -> Player:
         return self.players[seat]
@@ -121,12 +124,12 @@ class Game:
         player = self[seat]
         player.alive = False
         player.graveyard_role = graveyard_role
-        self.last_death_day = self.day
+        self.last_death_day = self.day if self.phase == "dawn" else self.day + 1
         self.emit(f"Player {seat} died ({cause}). Role: {graveyard_role}.")
         if will:
             self.emit(f"Player {seat}'s will: ", content=will)
 
-    def succession(self) -> None:
+    def succession(self, deaths: Collection[int]) -> None:
         """Resolve promotions only after all simultaneous deaths are known."""
         mafia = [s for s in self.living if self[s].role.faction == "Mafia"]
         for s in self.living:
@@ -135,7 +138,7 @@ class Game:
                 if not self[role.target].alive:
                     self[s].role = Jester()
                     self.emit("Your target died. You are now a Jester.", {s})
-        if mafia and not any(isinstance(self[s].role, Godfather) for s in mafia):
+        if any(isinstance(self[s].role, Godfather) for s in deaths):
             heirs = [s for s in mafia if isinstance(self[s].role, Mafioso)]
             if heirs:
                 self[heirs[0]].role = Godfather()

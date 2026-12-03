@@ -111,7 +111,23 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game[1].will, "publish")
         self.assertNotIn("personal", game.context(2))
         game.death(1, "Mafia", "Doctor", game[1].will)
-        game.succession()
+        game.succession([1])
         self.assertIsInstance(game[2].role, Jester)
         self.assertIn("publish", game.context(2))
         self.assertNotIn("write_will", [t.__name__ for t in player_tools(game, 1, True)])
+
+    async def test_jail_chat_is_anonymous_and_excludes_mafia_allies(self):
+        game = board(Jailor, Mafioso, Blackmailer, Doctor)
+        game.prisoner = 2
+
+        async def decide(turn: Turn):
+            if turn.schema is Speech and turn.seat == 1:
+                return Speech(kind="message", text="private jail question")
+            return turn.schema()
+
+        await Loop(game, decide).night()
+        line = next(e for e in game.events if "private jail question" in e.text)
+        self.assertIn("Jailor: private jail question", line.render(2))
+        self.assertNotIn("Player 1", line.render(2))
+        self.assertIsNone(line.render(3))
+        self.assertIn("Player 1 (Jailor)", line.render(None))
