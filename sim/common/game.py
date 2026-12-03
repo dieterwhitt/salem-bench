@@ -57,6 +57,7 @@ class Game:
         self.prisoner: int | None = None # jailor's selection for tonight
         self.last_death_day = 1 # first dawn starting a potentially deathless cycle
         self.begin_period("setup")
+        self.show_living()
         for seat, player in players.items():
             role = player.role
             self.emit(f"Player {seat} was assigned {role.name}.", {seat})
@@ -95,6 +96,12 @@ class Game:
         self.phase = phase
         period = "Night" if phase == "night" else "Day"
         self.emit(f"---------------- {period} {self.day} ----------------")
+
+    def show_living(self) -> None:
+        """Snapshot the surviving seats and their current roles for spectators."""
+        living = self.living
+        names = ", ".join(f"Player {seat}" for seat in living) or "none"
+        self.emit(f"Alive ({len(living)}): {names}", ())
 
     def emit(self, text: str, audience=None, *, content: str = "",
              speaker: int | None = None, alias: str | None = None,

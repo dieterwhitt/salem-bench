@@ -22,6 +22,17 @@ def board(*roles) -> Game:
 
 
 class NightTests(unittest.TestCase):
+    def test_dawn_roster_includes_survivors_after_promotions(self):
+        game = board(Jailor, Godfather, Mafioso)
+        game.day = game.prisoner = 2
+        Night(game, {1: Target(target=2)}).run()
+        roster = game.events[-1]
+        self.assertEqual(roster.render(None), "[3 dawn] [spectator only] "
+                         "Alive (2): Player 1 (Jailor), Player 3 (Godfather)")
+        for seat in game.players:
+            self.assertIsNone(roster.render(seat))
+            self.assertNotIn("Alive (2)", game.context(seat))
+
     def test_mafia_order_and_simultaneous_visitors(self):
         game = board(Godfather, Mafioso, SerialKiller, Doctor, Lookout, Sheriff)
         night = Night(game, {1: Target(target=6), 2: Target(target=4),

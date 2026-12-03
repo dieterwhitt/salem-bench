@@ -236,3 +236,4 @@ class Night:
                 will = ""
             game.death(seat, ", ".join(dict.fromkeys(causes)), role, will)
         game.succession(deaths.keys())
+        game.show_living()
