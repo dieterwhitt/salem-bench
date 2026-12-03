@@ -2,7 +2,7 @@
 
 Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Salem role pool. Keep the rules in Python so the same game can run with scripted decisions or live agents.
 
-1. Add TOML settings, model credentials, role cards and a seeded ranked roster. Give each role its own directory and validate model overrides before the draw.
+1. Add YAML settings, model credentials, role cards and a seeded ranked roster. Give each role its own directory and validate model overrides before the draw.
 2. Implement player state, audience-filtered events and ordered night resolution. Cover visits, blocks, protection, investigations and competing attacks with deterministic tests.
 3. Implement the day and night loop, chat bidding, trials, private channels and win conditions. Exercise complete games with scripted agents.
 4. Connect the game to LangChain with phase-specific responses and player-scoped tools. Add the CLI, spectator and player views, and instructions for running it.
@@ -11,3 +11,4 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 ## Change log
 
 1. Reviewed the starter repository and recorded the implementation plan. The ranked slot list in the project spec governs the draw. The model base URL, API key and provider model name belong in the environment.
+2. Added validated YAML settings with explicit character limits and per-phase chat counts. Factions and the role override select environment-backed model profiles. Added tests for configuration errors, credential redaction and profile selection.

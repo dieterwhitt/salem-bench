@@ -1,0 +1,20 @@
+message_char_limit: 150
+will_char_limit: 1000
+scratch_space_char_limit: 2000
+
+chat_cycles_per_phase:
+  opening: 1
+  discussion: 3
+  voting: 2
+  defense: 2
+  judgement: 2
+  last_words: 1
+  night: 2
+
+models:
+  town: default
+  mafia: default
+  neutral: default
+  # override:
+  #   role: Jailor
+  #   model: alternate
