@@ -6,7 +6,8 @@ import re
 import sys
 from pathlib import Path
 
-LABELS = re.compile(r"^\[\d+ ([a-z_ ]+)\] \[([^]\n]+)\](?: \[([\w ]+)\])?")
+LABELS = re.compile(
+    r"^\[\d+ ([a-z_ ]+)\] \[([^]\n]+)\](?: \[([\w ]+)\])?(?: Game:)?")
 CHANNEL_COLORS = {
     "Town chat": 32,
     "Mafia chat": 31,

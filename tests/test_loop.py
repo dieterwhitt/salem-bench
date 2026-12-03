@@ -46,8 +46,10 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("[Whisper]", snapshots[3])
         self.assertIn("public answer", snapshots[3])
         self.assertNotIn("Player 2 (Mafioso)", snapshots[3])
-        self.assertTrue(any("Player 2 (Mafioso)" in e.render(None)
-                            for e in game.events))
+        notice, whisper, reply = [e.render(None) for e in game.events[-3:]]
+        self.assertIn("Game: Player 1 (Doctor) whispered to Player 2", notice)
+        self.assertIn("[Whisper] Player 1 (Doctor) to Player 2 (Mafioso):", whisper)
+        self.assertIn("[Town chat] Player 2 (Mafioso): public answer", reply)
 
     async def test_weighted_trial_and_jester_haunt(self):
         game = board(Mayor, Jester, Mafioso, Doctor, Jailor)
