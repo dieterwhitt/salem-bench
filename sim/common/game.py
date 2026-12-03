@@ -1,0 +1,146 @@
+# codex, 2026-12-03
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from random import Random
+
+from sim.common.roster import Player
+from sim.common.settings import Settings
+from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
+
+
+@dataclass(frozen=True)
+class Event:
+    """One log entry, rendered at emission time to preserve historical roles."""
+
+    day: int
+    phase: str
+    text: str # what an authorized player sees
+    spectator: str # includes role labels and the identity of anonymous speakers
+    audience: frozenset[int] | None # none is public, empty is spectator only
+
+    def render(self, seat: int | None) -> str | None:
+        """Return this entry for a spectator or an authorized player."""
+        if seat is not None and self.audience is not None and seat not in self.audience:
+            return None
+        line = self.spectator if seat is None else self.text
+        return f"[{self.day} {self.phase}] {line}"
+
+
+class Game:
+    """Persistent board, role assignments and the single source of player views."""
+
+    def __init__(self, players: dict[int, Player], settings: Settings, rng: Random,
+                 on_event: Callable[[Event], None] | None = None):
+        self.players = players # keyed by public seat number
+        self.settings = settings
+        self.rng = rng # resolves draws and ties
+        self.on_event = on_event # optional live transcript sink
+        self.events: list[Event] = [] # chronological public and private events
+        self.day = 1 # night one follows day one
+        self.phase = "setup"
+        self.prisoner: int | None = None # jailor's selection for tonight
+        self.last_death_day = 0 # used by the inactivity draw
+        for seat, player in players.items():
+            role = player.role
+            self.emit(f"Player {seat} was assigned {role.name}.", {seat})
+            if isinstance(role, Executioner):
+                eligible = [s for s, p in players.items()
+                            if p.role.faction == "Town"
+                            and p.role.name not in {"Mayor", "Jailor"}]
+                role.target = rng.choice(eligible)
+                self.emit(f"Your target is Player {role.target}.", {seat})
+
+    def __getitem__(self, seat: int) -> Player:
+        return self.players[seat]
+
+    @property
+    def living(self) -> list[int]:
+        """List living seats in stable order."""
+        return [s for s, p in self.players.items() if p.alive]
+
+    @property
+    def full_moon(self) -> bool:
+        """Determine whether the werewolf transforms tonight."""
+        return self.day == 2 or self.day >= 4
+
+    def revealed_mayor(self, seat: int) -> bool:
+        """Check the publicly announced triple vote."""
+        role = self[seat].role
+        return isinstance(role, Mayor) and role.revealed
+
+    def emit(self, text: str, audience=None, *, content: str = "",
+             speaker: int | None = None, alias: str | None = None) -> None:
+        """Annotate system names for spectators and leave authored text verbatim."""
+        def label(match: re.Match) -> str:
+            seat = int(match[1])
+            return f"Player {seat} ({self[seat].role.name})"
+
+        prefix = f"Player {speaker}: " if speaker is not None else ""
+        public = f"{alias}: " if alias else prefix
+        spectator = re.sub(r"\bPlayer (\d+)\b", label, prefix + text)
+        event = Event(self.day, self.phase, public + text + content,
+                      spectator + content,
+                      None if audience is None else frozenset(audience))
+        self.events.append(event)
+        if self.on_event:
+            self.on_event(event)
+
+    def context(self, seat: int) -> str:
+        """Build a private observation including this cycle and the preceding night."""
+        p = self[seat]
+        role = p.role
+        goal = role.goal or {"Town": "Eliminate the Mafia and neutral killers.",
+                             "Mafia": "Eliminate Town and rival killers."}[role.faction]
+        lines = [f"You are Player {seat}, {role.name} ({role.alignment}).",
+                 goal, role.__doc__, f"Day {self.day}, phase {self.phase}.",
+                 f"Living seats: {self.living}.", f"Your will: {p.will}",
+                 f"Your private scratch space: {p.scratch}"]
+        if role.charges is not None:
+            lines.append(f"Remaining uses: {role.charges}.")
+        for n, other in self.players.items():
+            if not other.alive:
+                lines.append(f"Graveyard: Player {n}, {other.graveyard_role}.")
+            elif self.revealed_mayor(n):
+                lines.append(f"Player {n} is the revealed Mayor.")
+            if role.faction == other.role.faction == "Mafia":
+                lines.append(f"Mafia teammate: Player {n}, {other.role.name}.")
+        if isinstance(role, Executioner):
+            lines.append(f"Your target is Player {role.target}.")
+        if role.name == "Arsonist":
+            lines.append(f"Doused seats: {[s for s in self.living if self[s].doused]}.")
+        if role.name == "Jailor":
+            lines.append(f"Selected prisoner: {self.prisoner}.")
+        lines.extend(line for e in self.events if e.day >= self.day - 1
+                     if (line := e.render(seat)) is not None)
+        return "\n".join(lines)
+
+    def death(self, seat: int, cause: str, graveyard_role: str, will: str) -> None:
+        """Publish the supplied graveyard identity and permitted last will."""
+        player = self[seat]
+        player.alive = False
+        player.graveyard_role = graveyard_role
+        self.last_death_day = self.day
+        self.emit(f"Player {seat} died ({cause}). Role: {graveyard_role}.")
+        if will:
+            self.emit(f"Player {seat}'s will: ", content=will)
+
+    def succession(self) -> None:
+        """Resolve promotions only after all simultaneous deaths are known."""
+        mafia = [s for s in self.living if self[s].role.faction == "Mafia"]
+        for s in self.living:
+            role = self[s].role
+            if isinstance(role, Executioner) and not self[s].won:
+                if not self[role.target].alive:
+                    self[s].role = Jester()
+                    self.emit("Your target died. You are now a Jester.", {s})
+        if mafia and not any(isinstance(self[s].role, Godfather) for s in mafia):
+            heirs = [s for s in mafia if isinstance(self[s].role, Mafioso)]
+            if heirs:
+                self[heirs[0]].role = Godfather()
+                self.emit(f"Player {heirs[0]} became Godfather.", mafia)
+        if mafia and not any(self[s].role.name in {"Godfather", "Mafioso"}
+                             for s in mafia):
+            heir = self.rng.choice(mafia)
+            self[heir].role = Mafioso()
+            self.emit(f"Player {heir} became Mafioso.", mafia)
