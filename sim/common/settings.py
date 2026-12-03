@@ -13,6 +13,8 @@ class Config(BaseModel):
 
 
 class ChatCycles(Config):
+    """Bidding and speaking rounds per chat phase. Zero skips its chat."""
+
     opening: NonNegativeInt = 1
     discussion: NonNegativeInt = 3
     voting: NonNegativeInt = 2
@@ -23,11 +25,15 @@ class ChatCycles(Config):
 
 
 class ModelOverride(Config):
+    """Guarantee one seat with this role and assign its model."""
+
     role: str
     model: str
 
 
 class Models(Config):
+    """Model profile references for each faction and the optional override."""
+
     town: str = "default"
     mafia: str = "default"
     neutral: str = "default"
@@ -42,6 +48,8 @@ class Models(Config):
 
 
 class Settings(Config):
+    """Game limits measured in characters and chat cycles."""
+
     message_char_limit: PositiveInt = 150
     will_char_limit: PositiveInt = 1000
     scratch_space_char_limit: PositiveInt = 2000
@@ -55,6 +63,8 @@ class Settings(Config):
 
 
 class Connection(BaseModel):
+    """Private OpenAI-compatible endpoint, key and provider model ID."""
+
     base_url: SecretStr
     api_key: SecretStr
     model_name: SecretStr
