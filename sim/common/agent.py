@@ -1,13 +1,36 @@
 # dieter whittngham
 # 12/03/2026
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ToolStrategy
 from langchain_openai import ChatOpenAI
+from langsmith import Client, tracing_context
 
 from sim.common.actions import Response
 from sim.common.loop import Turn
 from sim.common.prompts import system_prompt
-from sim.common.settings import Connection
+from sim.common.settings import Connection, LangSmith, required_secret, secret_values
+
+
+@contextmanager
+def agent_tracing(settings: LangSmith) -> Iterator[None]:
+    """Scope tracing to one game and flush its traces on exit."""
+    if not settings.tracing_enabled:
+        # an ambient tracing flag must not override the game's opt-in
+        with tracing_context(enabled=False):
+            yield
+        return
+    key = required_secret(secret_values(), "LANGSMITH_API_KEY")
+    client = Client(api_url=str(settings.endpoint_url), api_key=key.get_secret_value())
+    try:
+        with tracing_context(enabled=True, client=client, parent=False,
+                             project_name=settings.project_name):
+            yield
+    finally:
+        # give pending uploads time to finish even when a turn failed
+        client.close(timeout=10)
 
 
 class Agents:

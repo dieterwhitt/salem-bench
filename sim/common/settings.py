@@ -5,7 +5,8 @@ from pathlib import Path
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, NonNegativeInt, PositiveInt, SecretStr
+from pydantic import (BaseModel, ConfigDict, HttpUrl, NonNegativeInt, PositiveInt,
+                      SecretStr)
 
 
 class Config(BaseModel):
@@ -48,14 +49,23 @@ class Models(Config):
         return names
 
 
+class LangSmith(Config):
+    """Optional destination for LangChain agent traces."""
+
+    tracing_enabled: bool = False
+    endpoint_url: HttpUrl = HttpUrl("https://api.smith.langchain.com")
+    project_name: str = "salem-sim"
+
+
 class Settings(Config):
-    """Game limits measured in characters and chat cycles."""
+    """Game limits, model selections and optional tracing."""
 
     message_char_limit: PositiveInt = 150
     will_char_limit: PositiveInt = 1000
     scratch_space_char_limit: PositiveInt = 2000
     chat_cycles_per_phase: ChatCycles = ChatCycles()
     models: Models = Models()
+    langsmith: LangSmith = LangSmith()
 
     @classmethod
     def load(cls, path: Path) -> "Settings":
@@ -70,22 +80,28 @@ class Connection(BaseModel):
     api_key: SecretStr
 
 
+def secret_values(path: Path = Path(".env")) -> dict[str, str | None]:
+    """Read secrets from dotenv with process environment overrides."""
+    return dotenv_values(path, interpolate=False) | dict(os.environ)
+
+
+def required_secret(env: dict[str, str | None], name: str) -> SecretStr:
+    """Require a nonempty credential without exposing it in errors."""
+    value = (env.get(name) or "").strip()
+    if not value:
+        raise ValueError(f"Missing required setting {name}")
+    return SecretStr(value)
+
+
 def load_connections(
     models: Models, path: Path = Path(".env")
 ) -> dict[str, Connection]:
     """Pair each configured model name with its endpoint and key."""
-    env = dotenv_values(path, interpolate=False) | dict(os.environ)
-
-    def secret(key: str) -> SecretStr:
-        """Require a nonempty credential without exposing it in errors."""
-        value = (env.get(key) or "").strip()
-        if not value:
-            raise ValueError(f"Missing model setting {key}")
-        return SecretStr(value)
-
+    env = secret_values(path)
     connections: dict[str, Connection] = {}
     for name in sorted(models.references()):
         prefix = models.credential_env_prefixes.get(name, "MODEL")
-        connections[name] = Connection(base_url=secret(f"{prefix}_BASE_URL"),
-                                       api_key=secret(f"{prefix}_API_KEY"))
+        connections[name] = Connection(
+            base_url=required_secret(env, f"{prefix}_BASE_URL"),
+            api_key=required_secret(env, f"{prefix}_API_KEY"))
     return connections

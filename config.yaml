@@ -2,6 +2,11 @@ message_char_limit: 150
 will_char_limit: 1000
 scratch_space_char_limit: 2000
 
+langsmith:
+  tracing_enabled: false
+  endpoint_url: https://api.smith.langchain.com
+  project_name: salem-sim
+
 chat_cycles_per_phase:
   opening: 1
   discussion: 3

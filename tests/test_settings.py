@@ -2,12 +2,15 @@
 # 12/03/2026
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 
+from langchain_core.callbacks.manager import CallbackManager
+from langchain_core.tracers.langchain import LangChainTracer
 from pydantic import ValidationError
 
-from sim.common.agent import Agents
+from sim.common.agent import Agents, agent_tracing
 from sim.common.settings import Settings, load_connections
 
 
@@ -18,6 +21,37 @@ class SettingsTests(unittest.TestCase):
             Settings(message_limit=5)
         with self.assertRaises(ValidationError):
             Settings(chat_cycles_per_phase={"night": -1})
+
+    @patch.dict("os.environ", {"LANGSMITH_TRACING": "true"}, clear=True)
+    def test_tracing_is_off_by_default_even_with_a_shell_flag(self):
+        with (patch("sim.common.agent.Client") as client,
+              agent_tracing(Settings().langsmith)):
+            self.assertFalse(any(isinstance(h, LangChainTracer)
+                                 for h in CallbackManager.configure().handlers))
+        client.assert_not_called()
+
+    @patch.dict("os.environ", {}, clear=True)
+    def test_enabled_tracing_uses_yaml_destination_and_separate_key(self):
+        with tempfile.TemporaryDirectory() as directory, chdir(directory):
+            config = Path("config.yaml")
+            config.write_text("langsmith:\n  tracing_enabled: true\n"
+                              "  endpoint_url: http://localhost:9000/api\n"
+                              "  project_name: trial-runs\n")
+            settings = Settings.load(config).langsmith
+            Path(".env").write_text("MODEL_API_KEY=model-only\n")
+            with self.assertRaisesRegex(ValueError, "LANGSMITH_API_KEY"):
+                with agent_tracing(settings):
+                    self.fail("tracing started without its key")
+            Path(".env").write_text("LANGSMITH_API_KEY=trace-only\n")
+            with patch("sim.common.agent.Client", autospec=True) as client:
+                with agent_tracing(settings):
+                    tracer = next(h for h in CallbackManager.configure().handlers
+                                  if isinstance(h, LangChainTracer))
+                    self.assertIs(tracer.client, client.return_value)
+                    self.assertEqual(tracer.project_name, "trial-runs")
+                client.assert_called_once_with(api_url="http://localhost:9000/api",
+                                               api_key="trace-only")
+                client.return_value.close.assert_called_once_with(timeout=10)
 
     @patch.dict("os.environ", {}, clear=True)
     def test_yaml_model_names_reach_clients_with_their_selected_credentials(self):

@@ -17,7 +17,7 @@ if __package__ in (None, ""):
 from openai import APIConnectionError, APIStatusError
 
 from sim.common.actions import Bid
-from sim.common.agent import Agents
+from sim.common.agent import Agents, agent_tracing
 from sim.common.game import Event, Game
 from sim.common.loop import Loop, player_tools
 from sim.common.prompts import prompt
@@ -27,8 +27,14 @@ from sim.logs import terminal_line
 
 
 async def run(args: argparse.Namespace) -> None:
-    """Start a live ranked game or exercise one real bidding turn."""
+    """Apply the selected configuration to a game or a smoke test."""
     settings = Settings.load(args.config)
+    with agent_tracing(settings.langsmith):
+        await play(args, settings)
+
+
+async def play(args: argparse.Namespace, settings: Settings) -> None:
+    """Start a live ranked game or exercise one real bidding turn."""
     seed = args.seed if args.seed is not None else randbits(63)
     rng = Random(seed)
     players = draw_roster(rng, settings.models)

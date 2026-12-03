@@ -80,6 +80,22 @@ models:
     my-local-model: MODEL_ALT
 ```
 
+### LangSmith tracing
+
+Tracing is off by default. To trace a game or smoke test, add your
+`LANGSMITH_API_KEY` to `.env` or the process environment and enable tracing
+in `config.yaml`. Set the endpoint and project to the destination you use.
+
+```yaml
+langsmith:
+  tracing_enabled: true
+  endpoint_url: https://api.smith.langchain.com
+  project_name: salem-sim
+```
+
+Run the usual game command. The selected project receives agent inputs,
+responses and tool calls, which can include hidden roles and private notes.
+
 ## Game rules
 
 ### Chat cycles
