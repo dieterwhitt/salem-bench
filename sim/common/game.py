@@ -165,7 +165,9 @@ class Game:
         if role.name == "Jailor":
             board["selected_prisoner"] = self.prisoner
         visible: Iterator[EventLine] = (
-            line for e in self.events if e.day >= self.day - 1
+            line for e in self.events
+            if e.day == self.day or (e.day == self.day - 1
+                                     and e.phase in {"night", "night actions"})
             if (line := e.visible_line(seat)) is not None
         )
         events: list[str] = []

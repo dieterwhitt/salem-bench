@@ -3,8 +3,10 @@
 Run a 15-player Classic Ranked game with LangChain agents. The shared system
 prompt includes every eligible role card. Each private turn gives the player
 their current role name, board state, visible events and phase instructions.
-In the agent's event history, consecutive messages with the same day, phase,
-audience and channel share one header.
+Each turn includes events visible to that seat from the preceding night and
+the current day/night cycle so far. For example, Day 3 discussion includes
+Night 2 chat and private results, followed by Day 3 dawn and discussion.
+Consecutive messages with the same day, phase, audience and channel share a header.
 
 Edit a role's `prompt.md` in [sim/roles](sim/roles) to change its card.
 Shared system, player-view and phase templates live in

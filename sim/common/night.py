@@ -158,6 +158,7 @@ class Night:
     def run(self) -> None:
         """Resolve redirects, blocks, visits, abilities, attacks and deaths."""
         game = self.game
+        game.phase = "night actions"
         for s in game.living:
             game[s].silenced = False
             if getattr(game[s].role, "guilty", False):

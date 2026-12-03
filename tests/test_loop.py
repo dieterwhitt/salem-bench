@@ -27,8 +27,6 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         game.emit("", speaker=1, channel="Town chat", content="Back.")
         game.phase = "voting"
         game.emit("", speaker=1, channel="Town chat", content="Vote today.")
-        game.day = 3
-        game.emit("", speaker=2, channel="Town chat", content="Vote again.")
 
         view = game.context(1)
         self.assertTrue(view.endswith(
@@ -37,8 +35,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
             "[2 discussion] [public] Public notice.\n"
             "[2 discussion] [to Player 1] Your clue.\n"
             "[2 discussion] [public] [Town chat] Player 1: Back.\n"
-            "[2 voting] [public] [Town chat] Player 1: Vote today.\n"
-            "[3 voting] [public] [Town chat] Player 2: Vote again."))
+            "[2 voting] [public] [Town chat] Player 1: Vote today."))
         self.assertNotIn("Private clue.", view)
         self.assertNotIn("[1 setup]", view)
         self.assertIn("[2 discussion] [to Player 2] Private clue.\n"
@@ -46,6 +43,32 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
                       game.context(2))
         self.assertEqual(second.render(1), "[2 discussion] [public] [Town chat] "
                          "Player 2: Second.\n    More.")
+
+    def test_context_retains_only_this_cycle_and_the_preceding_night(self):
+        game = board(Doctor, Mafioso)
+        game.begin_period("night")
+        game.emit("Old night result.", {1})
+        game.begin_period("dawn")
+        game.phase = "discussion"
+        game.emit("Yesterday's claim.")
+        game.begin_period("night")
+        game.emit("Private night conversation.", {1}, channel="Jailor chat")
+        game.phase = "night actions"
+        game.emit("Private night result.", {1})
+        game.begin_period("dawn")
+        game.emit("Today's announcement.")
+        game.phase = "defense"
+        game.emit("Today's defense.")
+        for phase in ("verdict", "night", "night actions"):
+            game.phase = phase
+            view = game.context(1)
+            self.assertNotIn("Old night result.", view)
+            self.assertNotIn("Yesterday's claim.", view)
+            self.assertIn("Private night conversation.", view)
+            self.assertIn("Private night result.", view)
+            self.assertIn("Today's announcement.", view)
+            self.assertIn("Today's defense.", view)
+            self.assertNotIn("Private night", game.context(2))
 
     async def test_parallel_bids_then_ordered_private_speech(self):
         game = board(Doctor, Mafioso, Mayor, Blackmailer)

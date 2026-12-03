@@ -6,6 +6,6 @@ Your Role: {role_name}
 
 {board}
 
-## Visible events this cycle and the previous cycle
+## Visible events from the preceding night and the current day/night cycle
 
 {events}
