@@ -39,7 +39,7 @@ class RosterTests(unittest.TestCase):
 
     def test_every_seat_receives_its_markdown_role_card(self):
         from sim.common.game import Game
-        from sim.common.prompts import ROLE_DIR
+        from sim.common.prompts import ROLE_DIR, system_prompt
         from sim.common.settings import Settings
 
         for role in RANKED_ROLES:
@@ -51,3 +51,4 @@ class RosterTests(unittest.TestCase):
             card = (ROLE_DIR / module / "prompt.md").read_text().strip()
             self.assertTrue(card.startswith(f"# {role.name}\n"))
             self.assertIn(card, game.context(seat))
+            self.assertEqual(system_prompt().count(card), 1)

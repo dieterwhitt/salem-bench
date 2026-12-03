@@ -6,7 +6,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from random import Random
 
-from sim.common.prompts import ROLE_DIR, prompt
+from sim.common.prompts import prompt, role_card
 from sim.common.roster import Player
 from sim.common.settings import Settings
 from sim.roles import Executioner, Godfather, Jester, Mafioso, Mayor
@@ -116,11 +116,10 @@ class Game:
             board["doused_seats"] = [s for s in self.living if self[s].doused]
         if role.name == "Jailor":
             board["selected_prisoner"] = self.prisoner
-        module = type(role).__module__.rsplit(".", 1)[-1]
         events = [line for e in self.events if e.day >= self.day - 1
                   if (line := e.render(seat)) is not None]
         return prompt("player_view", seat=seat, day=self.day, phase=self.phase,
-                      role_card=prompt("prompt", directory=ROLE_DIR / module),
+                      role_card=role_card(type(role)),
                       board=json.dumps(board, ensure_ascii=False),
                       events="\n".join(events))
 

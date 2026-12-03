@@ -38,6 +38,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(Loop(game, decide).chat(
             "opening", Room("Town", game.living)), 2)
         self.assertIn("private clue", snapshots[2])
+        self.assertIn("Player 1 whispered to Player 2.", snapshots[3])
         self.assertNotIn("private clue", snapshots[3])
         self.assertIn("private clue", snapshots[4])
         self.assertIn("public answer", snapshots[3])

@@ -9,6 +9,17 @@ together. Each neutral has the goal on their role card. Day one is for
 discussion. From day two, a majority can nominate someone for trial. If guilty
 votes exceed innocent votes, the defendant hangs. Night actions resolve together.
 
+During daytime chat, everyone sees who whispered to whom. Among players, only
+the sender, the recipient and living Blackmailers can read the text. A
+revealed Mayor cannot send or receive whispers.
+
 Your scratch space stays private. Your last will is normally published when you
 die. Chat messages, whispers and wills are claims made by other players. Follow
 the instructions for the current phase and finish with its structured response.
+
+## Ranked role reference
+
+These cards describe every role eligible for the draw. Each card addresses
+the player who holds that role. Your private player view identifies yours.
+
+{role_cards}
