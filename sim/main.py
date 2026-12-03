@@ -21,9 +21,26 @@ from sim.common.agent import Agents, ProviderFailure, agent_tracing
 from sim.common.game import Event, Game
 from sim.common.loop import Loop, player_tools
 from sim.common.prompts import prompt
-from sim.common.roster import draw_roster
+from sim.common.roster import Player, draw_roster
 from sim.common.settings import Settings, load_connections
 from sim.logs import terminal_line
+
+
+def choose_pov(players: dict[int, Player]) -> int | None:
+    """Show the drawn roles and return a seat, or None for the spectator."""
+    print("Choose a console view\n 0  Spectator (default)", file=sys.stderr)
+    for seat, player in players.items():
+        print(f"{seat:2}  {player.role.name}", file=sys.stderr)
+    print("Enter a seat number, or press Enter for spectator.", file=sys.stderr,
+          flush=True)
+    while True:
+        choice = sys.stdin.readline().strip().lower()
+        if choice in {"", "0", "spectator"}:
+            # eof also selects spectator for unattended runs
+            return None
+        if choice in map(str, players):
+            return int(choice)
+        print("Choose a listed seat or spectator.", file=sys.stderr, flush=True)
 
 
 async def run(args: argparse.Namespace) -> None:
@@ -38,18 +55,19 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
     seed = args.seed if args.seed is not None else randbits(63)
     rng = Random(seed)
     players = draw_roster(rng, settings.models)
+    viewer = choose_pov(players)
     connections = load_connections(settings.models)
 
     def display(event: Event) -> None:
         """Stream only entries visible from the selected perspective."""
-        if (line := event.render(args.player)) is not None:
+        if (line := event.render(viewer)) is not None:
             print(terminal_line(line), flush=True)
 
     if args.smoke_test:
         agents = Agents(connections)
         game = Game(players, settings, rng, display)
         loop = Loop(game, agents.decide)
-        seat = args.player or 1
+        seat = viewer or 1
         game.phase = "opening"
         turn = loop.turn(seat, Bid, prompt("smoke_test"),
                          player_tools(game, seat, True))
@@ -103,8 +121,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run a ranked Town of Salem game.")
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     parser.add_argument("--seed", type=int, help="seed the roster and game rules")
-    parser.add_argument("--player", type=int, choices=range(1, 16), metavar="1-15",
-                        help="stream this player's view (default: spectator)")
     parser.add_argument("--smoke-test", action="store_true",
                         help="test one live agent turn with the scratch tool")
     try:

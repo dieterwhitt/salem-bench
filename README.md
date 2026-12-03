@@ -17,15 +17,19 @@ Copy `.env.example` to `.env` if you need a new credentials file. Supply the
 model base URL and API key there. Choose provider model names in `config.yaml`.
 
 ```bash
-uv run python -m sim.main --smoke-test --player 1 --seed 1
 uv run python -m sim.main --seed 1
-uv run python -m sim.main --player 7 --seed 1
+uv run python -m sim.main --smoke-test --seed 1
 ```
 
-The first command runs one paid bidding turn and checks a private scratch write.
-The second streams a full game as a spectator. The third starts a new game from
-Player 7's perspective. The seed controls
-the roster, game effects and bidding ties. Live model replies can vary.
+After the role draw, the console lists each seat and its role. Enter a seat
+number to follow that player, or press Enter for the spectator view. Typing
+`spectator` or `0` also selects it. An unattended run with stdin at EOF uses
+the spectator view. The menu goes to stderr so stdout contains the chosen view.
+
+The first command runs a full game. The smoke test checks a private scratch
+write in one paid bidding turn for the selected player, or Player 1 if you
+choose spectator. The seed controls the roster, game effects and bidding ties.
+Live model replies can vary.
 
 Every full game prints its results directory at startup.
 
@@ -44,8 +48,8 @@ recipients. The spectator transcript lists living seats and their roles at
 setup and each dawn. Agents get the current seat numbers in `living_seats`.
 A completed game ends with its outcome and winning seats.
 
-With `--player`, the terminal also streams that seat's view. All transcripts
-are flushed during play and can be replayed with `python -m sim.logs PATH`.
+Both console choices save every transcript. Files are flushed during play
+and can be replayed with `python -m sim.logs PATH`.
 
 `stats.json` contains the seed, run status, a game-wide `summary`, and `players`
 keyed by seat. It records the engine outcome, winning seats and unique winning

@@ -83,12 +83,13 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
             return turn.schema()
 
         args = argparse.Namespace(config=Path("config.yaml"), seed=1,
-                                  player=None, smoke_test=False)
+                                  smoke_test=False)
         with TemporaryDirectory() as directory, chdir(directory):
             args.config.write_text("chat_cycles_per_phase: {opening: 0, "
                                    "discussion: 0, voting: 0, night: 0}\n")
             with (patch("sim.main.load_connections", return_value={}),
                   patch("sim.main.Agents") as agents,
+                  patch("sys.stdin", io.StringIO("spectator\n99\n4\n")),
                   redirect_stderr(io.StringIO()) as status):
                 agents.return_value.decide = decide
                 with redirect_stdout(io.StringIO()) as spectator:
@@ -116,9 +117,14 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(calls, sum(p["turns"] for p in
                                             report["players"].values()))
 
-                args.player = 4
                 with redirect_stdout(io.StringIO()) as player:
                     await run(args)
+                menu = status.getvalue()
+                self.assertEqual(menu.count("Choose a console view"), 2)
+                self.assertIn("Choose a listed seat or spectator.", menu)
+                for seat, stats in report["players"].items():
+                    self.assertIn(f"{int(seat):2}  {stats['initial_role']}\n", menu)
+                self.assertNotIn("Choose a console view", transcript)
                 runs = list(Path("results").iterdir())
                 self.assertEqual(len(runs), 2)
                 for path in runs:
@@ -140,13 +146,14 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_game_writes_partial_stats_and_transcripts(self):
         args = argparse.Namespace(config=Path("config.yaml"), seed=1,
-                                  player=None, smoke_test=False)
+                                  smoke_test=False)
         fail = AsyncMock(side_effect=ModelAuthenticationError("Invalid test key"))
         env: dict[str, str] = {"MODEL_API_KEY": "fake-key",
                                "MODEL_BASE_URL": "http://localhost"}
         with TemporaryDirectory() as directory, chdir(directory):
             args.config.write_text("{}\n")
             with (patch.dict(os.environ, env),
+                  patch("sys.stdin", io.StringIO()),
                   patch.object(ChatOpenAI, "ainvoke", fail),
                   redirect_stderr(io.StringIO()) as stderr,
                   redirect_stdout(io.StringIO())):
@@ -165,3 +172,25 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(report["summary"]["turns"], 0)
             self.assertIsNone(report["players"]["1"]["won"])
             self.assertTrue((path / "players/player-01.log").read_text())
+
+    async def test_smoke_bid_uses_selected_seat_or_seat_one_for_spectators(self):
+        async def decide(turn):
+            """Complete the scratch check for the seat the CLI picked."""
+            next(tool for tool in turn.tools if tool.__name__ == "write_scratch")(
+                "smoke test")
+            return turn.schema()
+
+        args = argparse.Namespace(config=Path("config.yaml"), seed=1,
+                                  smoke_test=True)
+        with (patch("sim.main.load_connections", return_value={}),
+              patch("sim.main.Agents") as agents, redirect_stderr(io.StringIO())):
+            mock_decide = AsyncMock(side_effect=decide)
+            agents.return_value.decide = mock_decide
+            for answer, seat in [("7\n", 7), ("0\n", 1), ("\n", 1), ("", 1)]:
+                with (self.subTest(answer=answer),
+                      patch("sys.stdin", io.StringIO(answer)),
+                      redirect_stdout(io.StringIO()) as output):
+                    await run(args)
+                    self.assertEqual(mock_decide.await_args.args[0].seat, seat)
+                    self.assertEqual(output.getvalue().count(" was assigned "),
+                                     1 if seat == 7 else 15)
