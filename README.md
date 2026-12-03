@@ -39,14 +39,16 @@ Redirect stdout to save the player view separately.
 
 Chat lines identify their channel, including Jailor chat, Mafia chat, Dead chat,
 Medium seances and whispers. At night a living Medium speaks in Dead chat.
-The terminal colors phase, audience and channel labels. To read a saved
-transcript in color, pass its path to the viewer:
+The terminal colors phase, audience and channel labels. Try the scripted
+example below, or replace its path with any saved game log.
 
 ```bash
-uv run python -m sim.logs logs/game-EXAMPLE.log
+uv run python -m sim.logs docs/log-example.txt
 ```
 
 The viewer works offline. Set `NO_COLOR=1` for plain terminal output.
+
+![Spectator log showing Jailor chat, Mafia chat, a Medium seance and the dawn roster](docs/log-preview.png)
 
 A full game can make hundreds of paid model calls. In each chat cycle, every
 eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.

@@ -1,0 +1,10 @@
+[3 night] [public] ---------------- Night 3 ----------------
+[3 night] [to Player 2] You are in jail tonight.
+[3 night] [to Player 1, Player 2] [Jailor chat] Player 1 (Jailor): Who did you check?
+[3 night] [to Player 4, Player 5] [Mafia chat] Player 5 (Godfather): I'll send you to the Lookout.
+[3 night] [to Player 3, Player 7] [Medium seance] Player 7 (Medium): What did you see last night?
+[3 night actions] [to Player 5] Player 5 (Godfather) selected Player 12 (Lookout).
+[3 night actions] [to Player 12] You were fatally attacked by Mafia.
+[4 dawn] [public] ---------------- Day 4 ----------------
+[4 dawn] [public] Player 12 (Lookout) died (Mafia). Role: Lookout.
+[4 dawn] [spectator only] Alive (5): Player 1 (Jailor), Player 2 (Sheriff), Player 3 (Doctor), Player 4 (Mafioso), Player 5 (Godfather)
