@@ -12,9 +12,11 @@ chat_cycles_per_phase:
   night: 2
 
 models:
-  town: default
-  mafia: default
-  neutral: default
+  town: gpt-6.2-sol
+  mafia: gpt-6.2-sol
+  neutral: gpt-6.2-sol
   # override:
   #   role: Jailor
-  #   model: alternate
+  #   model: my-local-model
+  # credential_env_prefixes:
+  #   my-local-model: MODEL_ALT

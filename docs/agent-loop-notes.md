@@ -10,7 +10,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 
 ## Change log
 
-1. Reviewed the starter repository and recorded the implementation plan. The ranked slot list in the project spec governs the draw. The model base URL, API key and provider model name belong in the environment.
+1. Reviewed the starter repository and recorded the implementation plan. The ranked slot list in the project spec governs the draw. The initial plan placed all model connection settings in the environment.
 2. Added validated YAML settings with explicit character limits and per-phase chat counts. Factions and the role override select environment-backed model profiles. Added tests for configuration errors, credential redaction and profile selection.
 3. Added a seeded 15-seat draw and a directory for each of the 31 eligible classic roles. Tested every override and uniqueness across 100 draws. Documented the player's true role separately from the graveyard role announced on death. The slot list matches the publisher's [Classic Ranked announcement](https://store.steampowered.com/news/posts/?appids=334230&enddate=1665439237&feed=steam_community_announcements).
 4. Connected the role abilities to ordered night resolution and audience-filtered events. Added deterministic tests for simultaneous visits, redirection, protection, jail, stolen results, and the wills and identities shown at dawn.
@@ -20,3 +20,4 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 8. Verified anonymous jail speech, Mafia succession, and Witch control of the Jailor. Added the classic late-game draw and two-player rulings. A mixed live/scripted match also completed with GPT-6.2 Sol handling speech, a target choice, a daytime tool turn and a verdict.
 9. Moved all 31 role cards into their own Markdown files and moved shared system, observation and phase instructions into named Markdown templates. The same whisper rules now generate the prompt's recipient list and validate delivery. Tested that every seat receives the card from its role directory. The final Markdown-based live check saved the private note and returned MIDDLE.
 10. Added all eligible role cards to the shared system prompt so every player can interpret claims. Documented whisper visibility and checked that bystanders see the public notice while the text reaches the participants and living Blackmailers.
+11. Moved provider model names to YAML for faction and role selections. The client sends that name directly and reads only the base URL and API key from the environment. Models can share credentials or select a separate environment prefix. A live GPT-6.2 Sol turn with the public role guide wrote its scratch note and returned MIDDLE.

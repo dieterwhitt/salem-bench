@@ -15,7 +15,7 @@ class Agents:
 
     def __init__(self, connections: dict[str, Connection]):
         self.models = { # shared clients, with a new conversation for each turn
-            name: ChatOpenAI(model=profile.model_name.get_secret_value(),
+            name: ChatOpenAI(model=name,
                              base_url=profile.base_url.get_secret_value(),
                              api_key=profile.api_key, timeout=60, max_retries=1)
             for name, profile in connections.items()

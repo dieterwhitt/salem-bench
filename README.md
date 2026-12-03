@@ -1,7 +1,8 @@
 # Town of Salem simulator
 
-Run a 15-player Classic Ranked game with LangChain agents. Each agent receives
-its own role card, legal decisions, private notes and filtered event history.
+Run a 15-player Classic Ranked game with LangChain agents. Every agent receives
+the public ranked role guide along with its own role card, legal decisions,
+private notes and filtered event history.
 
 Edit a role's `prompt.md` in [sim/roles](sim/roles) to change its card.
 Shared system, player-view and phase templates live in
@@ -11,7 +12,7 @@ Shared system, player-view and phase templates live in
 
 Use Python 3.12 or later and install the locked dependencies with `uv sync`.
 Copy `.env.example` to `.env` if you need a new credentials file. Supply the
-model base URL, API key and provider model name there.
+model base URL and API key there. Choose provider model names in `config.yaml`.
 
 ```bash
 uv run python -m sim.main --smoke-test --player 1 --seed 1
@@ -36,21 +37,22 @@ limits apply separately to chat, wills and scratch space. Each phase's cycle
 count sets its number of bid-and-speak rounds. Zero skips that phase's chat.
 Nominations, verdicts and night actions still run.
 
-The default model profile reads `MODEL_BASE_URL`, `MODEL_API_KEY` and
-`MODEL_NAME` from the environment or the working directory's `.env`.
-For another profile, add a complete triple such as `MODEL_ALT_BASE_URL`,
-`MODEL_ALT_API_KEY` and `MODEL_ALT_NAME`. Select `alt` or its unique model name
-under `models.town`, `models.mafia` or `models.neutral`. A role override rerolls
-the roster until the named role appears and gives one matching seat its model.
+Enter provider model names under `models.town`, `models.mafia` and
+`models.neutral`. These share `MODEL_BASE_URL` and `MODEL_API_KEY` by default.
+A role override rerolls the roster until the named role appears and gives one
+matching seat its model. In the example below, the Jailor uses a second endpoint
+with `MODEL_ALT_BASE_URL` and `MODEL_ALT_API_KEY` from the environment or `.env`.
 
 ```yaml
 models:
-  town: default
-  mafia: default
-  neutral: default
+  town: gpt-6.2-sol
+  mafia: gpt-6.2-sol
+  neutral: gpt-6.2-sol
   override:
     role: Jailor
-    model: alt
+    model: my-local-model
+  credential_env_prefixes:
+    my-local-model: MODEL_ALT
 ```
 
 ## Game rules

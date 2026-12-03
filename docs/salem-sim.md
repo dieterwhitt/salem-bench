@@ -105,5 +105,5 @@ model, a Mafia model, and a neutral model. There will also be options for a role
 override, which re-rolls game roles until that role is in the roster,
 and assigns that model to it.
 
-Each model's base URL, API key, and model name are stored together in the
-environment. The YAML settings select a model by its profile or model name.
+The YAML settings select each model by its provider model name. Its base URL
+and API key come from the environment.

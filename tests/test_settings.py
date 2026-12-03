@@ -7,7 +7,8 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
-from sim.common.settings import Models, Settings, load_connections
+from sim.common.agent import Agents
+from sim.common.settings import Settings, load_connections
 
 
 class SettingsTests(unittest.TestCase):
@@ -19,17 +20,27 @@ class SettingsTests(unittest.TestCase):
             Settings(chat_cycles_per_phase={"night": -1})
 
     @patch.dict("os.environ", {}, clear=True)
-    def test_profiles_and_model_names_require_complete_triples(self):
+    def test_yaml_model_names_reach_clients_with_their_selected_credentials(self):
         with tempfile.TemporaryDirectory() as directory:
             env = Path(directory, ".env")
-            env.write_text("MODEL_NAME=a\nMODEL_API_KEY=test-key\n"
+            env.write_text("MODEL_API_KEY=test-key\n"
                            "MODEL_BASE_URL=https://example.test/v1\n"
-                           "MODEL_ALT_NAME=b\nMODEL_ALT_BASE_URL=http://localhost/v1\n")
-            models = Models(mafia="alt", neutral="a")
+                           "MODEL_ALT_BASE_URL=http://localhost/v1\n")
+            config = Path(directory, "config.yaml")
+            config.write_text("models:\n  town: a\n  mafia: b\n  neutral: a\n"
+                              "  override: {role: Jailor, model: c}\n"
+                              "  credential_env_prefixes: {c: MODEL_ALT}\n")
+            models = Settings.load(config).models
             with self.assertRaisesRegex(ValueError, "MODEL_ALT_API_KEY"):
                 load_connections(models, env)
             with patch.dict("os.environ", {"MODEL_ALT_API_KEY": "test-key-2"}):
                 found = load_connections(models, env)
-            self.assertEqual(found["a"], found["default"])
-            self.assertEqual(found["alt"].model_name.get_secret_value(), "b")
+            self.assertEqual(found["a"], found["b"])
+            self.assertEqual(found["c"].api_key.get_secret_value(), "test-key-2")
+            self.assertEqual(found["c"].base_url.get_secret_value(),
+                             "http://localhost/v1")
             self.assertNotIn("test-key", repr(found))
+            agents = Agents(found)
+            self.assertEqual({name: client.model_name
+                              for name, client in agents.models.items()},
+                             {"a": "a", "b": "b", "c": "c"})

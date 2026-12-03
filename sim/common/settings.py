@@ -1,7 +1,6 @@
 # dieter whittngham
 # 12/03/2026
 import os
-import re
 from pathlib import Path
 
 import yaml
@@ -33,12 +32,13 @@ class ModelOverride(Config):
 
 
 class Models(Config):
-    """Model profile references for each faction and the optional override."""
+    """Provider model names used by each faction and the optional override."""
 
-    town: str = "default"
-    mafia: str = "default"
-    neutral: str = "default"
+    town: str = "gpt-6.2-sol"
+    mafia: str = "gpt-6.2-sol"
+    neutral: str = "gpt-6.2-sol"
     override: ModelOverride | None = None
+    credential_env_prefixes: dict[str, str] = {} # model name to env prefix
 
     def references(self) -> set[str]:
         """Return the connections needed for this game."""
@@ -64,36 +64,28 @@ class Settings(Config):
 
 
 class Connection(BaseModel):
-    """Private OpenAI-compatible endpoint, key and provider model ID."""
+    """Private endpoint and API key for an OpenAI-compatible provider."""
 
     base_url: SecretStr
     api_key: SecretStr
-    model_name: SecretStr
 
 
-def load_connections(models: Models, path: Path = Path(".env")) -> dict[str, Connection]:
-    """Resolve YAML references against environment and dotenv model triples."""
+def load_connections(
+    models: Models, path: Path = Path(".env")
+) -> dict[str, Connection]:
+    """Pair each configured model name with its endpoint and key."""
     env = dotenv_values(path, interpolate=False) | dict(os.environ)
-    profiles: dict[str, str] = {"default": "MODEL"}
-    for key in env:
-        if match := re.fullmatch(r"(MODEL_([A-Z0-9_]+))_NAME", key):
-            profiles[match[2].lower()] = match[1]
+
+    def secret(key: str) -> SecretStr:
+        """Require a nonempty credential without exposing it in errors."""
+        value = (env.get(key) or "").strip()
+        if not value:
+            raise ValueError(f"Missing model setting {key}")
+        return SecretStr(value)
 
     connections: dict[str, Connection] = {}
     for name in sorted(models.references()):
-        prefix = profiles.get(name)
-        if prefix is None:
-            matches = [p for p in profiles.values() if env.get(f"{p}_NAME") == name]
-            if len(matches) != 1:
-                raise ValueError(f"Expected one model profile for {name!r}")
-            prefix = matches[0]
-        fields: dict[str, str] = {}
-        for field, suffix in (("base_url", "BASE_URL"), ("api_key", "API_KEY"),
-                              ("model_name", "NAME")):
-            key = f"{prefix}_{suffix}"
-            value = env.get(key)
-            if not value or not value.strip():
-                raise ValueError(f"Missing model setting {key}")
-            fields[field] = value.strip()
-        connections[name] = Connection(**fields)
+        prefix = models.credential_env_prefixes.get(name, "MODEL")
+        connections[name] = Connection(base_url=secret(f"{prefix}_BASE_URL"),
+                                       api_key=secret(f"{prefix}_API_KEY"))
     return connections
