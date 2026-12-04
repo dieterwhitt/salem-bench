@@ -51,6 +51,11 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 38. Increased provider retry waits to 10, 20, and 40 seconds with up to two seconds of jitter. Tested short and long provider delay hints and the two-minute cutoff.
 39. Added a configurable 120-second turn deadline to the system prompt. Timeouts log and count the default action without retrying. A simulated game completed after 30 HTTP 504 responses, one request per turn.
 40. Reduced the default postgame chat to two cycles. Each timeout now places a private notice at its original point in the player's event history, naming the missed decision and its fallback.
+41. Documented basic defense on the Arsonist, Godfather and Werewolf cards.
+    Added the attack and defense tiers to the shared rules.
+42. Compared the shared cards with the engine. Missing public rules include
+    Sheriff detection, Investigator result groups, Disguiser effects on visit
+    reports, role uniqueness, jail retaliation, and two-player endgames.
 
 ## Future LLM game reviewer
 

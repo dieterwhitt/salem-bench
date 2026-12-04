@@ -13,6 +13,9 @@ together. Each neutral has the goal on their role card. Day one is for
 discussion. From day two, a majority can nominate someone for trial. If guilty
 votes exceed innocent votes, the defendant hangs. Night actions resolve together.
 
+Basic defense stops basic attacks. Powerful defense stops basic and powerful
+attacks. Unstoppable attacks pierce both.
+
 During daytime chat, everyone sees who whispered to whom. Among players, only
 the sender, the recipient and living Blackmailers can read the text. A
 revealed Mayor cannot send or receive whispers.
