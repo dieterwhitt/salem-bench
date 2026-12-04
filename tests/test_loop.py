@@ -144,6 +144,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
             """Finish the two early replies in reverse of their seeded order."""
             s = turn.seat
             if turn.schema is Bid:
+                self.assertIn("Tied speakers act together", turn.instruction)
                 return Bid(bid={1: "EARLY", 2: "EARLY", 3: "MIDDLE", 4: "LATE"}[s])
             if s in (1, 2):
                 self.assertNotIn("First claim.", turn.observation)
@@ -163,6 +164,24 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
             return Speech()
 
         await asyncio.wait_for(Loop(game, decide).day_chat("opening"), 2)
+
+    async def test_sequential_ties_see_each_preceding_speech_in_seeded_order(self):
+        game = board(Doctor, Mafioso, Mayor, Blackmailer)
+        game.settings.chat_speech_mode = "sequential"
+        spoken: list[int] = []
+
+        async def decide(turn: Turn):
+            """Check each speech against the messages already delivered."""
+            if turn.schema is Bid:
+                self.assertIn("one at a time", turn.instruction)
+                return Bid(bid="EARLY" if turn.seat in {1, 2} else "LATE")
+            for seat in spoken:
+                self.assertIn(f"Claim from {seat}.", turn.observation)
+            spoken.append(turn.seat)
+            return Speech(kind="message", text=f"Claim from {turn.seat}.")
+
+        await Loop(game, decide).day_chat("opening")
+        self.assertEqual(spoken, [1, 2, 4, 3])
 
     async def test_weighted_trial_and_jester_haunt(self):
         game = board(Mayor, Jester, Mafioso, Doctor, Jailor)

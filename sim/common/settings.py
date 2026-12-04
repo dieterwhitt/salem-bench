@@ -2,6 +2,7 @@
 # 12/03/2026
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from dotenv import dotenv_values
@@ -67,6 +68,8 @@ class Settings(Config):
     message_char_limit: PositiveInt = 150
     will_char_limit: PositiveInt = 1000
     scratch_space_char_limit: PositiveInt = 2000
+    # how speakers with the same bid take their turns within each chat room
+    chat_speech_mode: Literal["batched_by_bid", "sequential"] = "batched_by_bid"
     chat_cycles_per_phase: ChatCycles = ChatCycles()
     models: Models = Models()
     langsmith: LangSmith = LangSmith()

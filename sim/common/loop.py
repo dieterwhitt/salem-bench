@@ -172,10 +172,11 @@ class Loop:
             counts.rejected_chats += 1
 
     async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
-        """Collect bids together, then publish one simultaneous bid group at a time."""
+        """Collect bids together and speak in the room's configured order."""
         g = self.game
         g.phase = phase
         cycles = getattr(g.settings.chat_cycles_per_phase, phase)
+        sequential = g.settings.chat_speech_mode == "sequential"
 
         async def bid(s: int, instruction: str, round_label: str) -> str:
             """Take this seat's bid with its latest private notes and messages."""
@@ -205,12 +206,17 @@ class Loop:
             timing: dict[str, str | int] = {
                 "room": room.name, "cycle": cycle, "cycles": cycles}
             round_label = f"{room.name} cycle {cycle}/{cycles}"
-            instruction = prompt("bid", **timing)
+            instruction = prompt("bid_sequential" if sequential else "bid", **timing)
             replies = await run_parallel(bid(s, instruction, round_label)
                                          for s in room.speakers)
             bids: dict[int, str] = dict(zip(room.speakers, replies))
             for priority in ("EARLY", "MIDDLE", "LATE"):
                 speakers: list[int] = [s for s in order if bids[s] == priority]
+                if sequential:
+                    # each tied seat sees the previous speaker's delivered message
+                    for s in speakers:
+                        self.deliver(room, s, await speak(s))
+                    continue
                 lines: list[Speech] = await run_parallel(speak(s) for s in speakers)
                 # publish ties in seeded order after everyone in the group finishes
                 for s, line in zip(speakers, lines):

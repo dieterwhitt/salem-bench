@@ -69,6 +69,13 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
     their messages are published in seeded order. Later groups see all earlier
     messages they can hear, including whispers. Chat history and cycle counts
     follow the existing settings.
+47. Added `chat_speech_mode` with `batched_by_bid` (default) and `sequential`.
+    Both use seeded tie order. The bid prompt describes the selected mode.
+48. Documented context for all turn types in the README. In a 2,046-turn
+    scripted game, visible history accounted for 50% of estimated input.
+    Recounting with only the latest 15 ordinary public messages would save
+    13% on total input if applied to bids, or 33% if applied to every turn.
+    The measurement used o200k_base, mocked model requests, and no paid calls.
 
 ## Future LLM game reviewer
 

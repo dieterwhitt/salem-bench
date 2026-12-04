@@ -12,6 +12,31 @@ Edit a role's `prompt.md` in [sim/roles](sim/roles) to change its card.
 Shared system, player-view and phase templates live in
 [sim/common/prompts](sim/common/prompts). A new simulator process reads edits.
 
+### What each model request contains
+
+Every turn starts a fresh conversation with the shared rules, all 31 role cards,
+and the turn deadline. The user message contains the seat, role, day, phase,
+board, visible events, and the current instruction. The board includes living
+seats, public graveyard roles, revealed Mayors, and the player's will, scratch
+space and character limits. When applicable it also includes remaining uses,
+Mafia teammates, the Executioner's target, doused seats, or the Jailor's prisoner.
+
+| Turn | Instruction and tools supplied with that view |
+| --- | --- |
+| Chat bid | Room, cycle, and speaking order. Can write scratch, update their own will if alive, and use an eligible daytime ability in day chat. |
+| Chat speech | Room, cycle, public speaking permission, whisper recipients, and character limit. Send a message, whisper or pass. |
+| Nomination | Nominate another living seat or pass. |
+| Verdict | Defendant's seat. Vote guilty, innocent or abstain. |
+| Dusk | Eligible players can finalize a daytime ability, write notes or update their own will if alive. Finish with an empty response. |
+| Night action | Role-specific decision and legal target lists. Two-target roles also see second targets and whether they must differ. Can write scratch and, if alive, update the will. |
+| Postgame | The result and postgame announcement appear in history. Regular bid and speech turns include living and dead speakers. Only the final bid or speech tool is offered. |
+| Smoke test | One opening bid turn asks the selected seat to write a scratch note and submit a bid. |
+
+The provider also receives the structured response schema for that turn and the
+schemas for its available tools. A follow-up after a tool call or an invalid
+response includes the original context plus that turn's calls and feedback.
+Dawn announcements and timeout notices enter event history without a model call.
+
 ## Run
 
 Use Python 3.12 or later and install the locked dependencies with `uv sync`.
@@ -168,10 +193,15 @@ responses and tool calls, which can include hidden roles and private notes.
 ### Chat cycles
 
 One cycle gives each eligible speaker in a room one turn. Everyone first bids
-`EARLY`, `MIDDLE` or `LATE` at the same time. Speakers with the same bid then
-choose their message, whisper or pass in parallel. The game delivers the whole
-group in seeded order before the next group speaks. Players can respond to
-earlier groups that cycle and to tied speakers on their next cycle. The speech
+`EARLY`, `MIDDLE` or `LATE` at the same time. Set `chat_speech_mode` in
+`config.yaml` to choose how ties work in every room, including postgame.
+
+- `batched_by_bid` (default) lets tied speakers act together. The game delivers
+  their messages in seeded order before the next group speaks.
+- `sequential` lets tied speakers act one at a time in the same seeded order.
+  Each sees the preceding messages they can hear, including within a tie.
+
+In both modes, separate night rooms run concurrently. The speech
 response schema uses `message_char_limit` for public messages, private chat,
 and whispers. An overlong response gives the agent a chance to shorten it
 during the same turn.

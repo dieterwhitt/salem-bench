@@ -24,6 +24,8 @@ class SettingsTests(unittest.TestCase):
             Settings(message_limit=5)
         with self.assertRaises(ValidationError):
             Settings(chat_cycles_per_phase={"night": -1})
+        with self.assertRaises(ValidationError):
+            Settings(chat_speech_mode="parallel")
 
     @patch.dict("os.environ", {"LANGSMITH_TRACING": "true"}, clear=True)
     def test_tracing_is_off_by_default_even_with_a_shell_flag(self):
