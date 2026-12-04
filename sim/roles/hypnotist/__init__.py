@@ -12,15 +12,12 @@ MESSAGES = {
     "healed": "You were attacked and healed.",
     "controlled": "You were controlled.",
     "protected": "You were protected by a Bodyguard.",
-    "poisoned": "You were poisoned.",
-    "cured": "You were cured of poison.",
-    "trapped": "A trap was triggered.",
 }
 
 
 class Hypnosis(Target):
     effect: Literal["transported", "blocked", "healed", "controlled",
-                    "protected", "poisoned", "cured", "trapped"] = "transported"
+                    "protected"] = "transported"
 
 
 class Hypnotist(Role):

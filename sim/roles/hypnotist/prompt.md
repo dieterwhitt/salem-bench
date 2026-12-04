@@ -2,4 +2,5 @@
 
 Mafia Deception
 
-Send one false night feedback message to a non-Mafia player.
+Send one non-Mafia player a false notice that they were transported,
+roleblocked, attacked and healed, controlled, or protected by a Bodyguard.

@@ -61,6 +61,9 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
     goals once and checked the Investigator card against every reachable result
     group. The shared prompt grew by 143 tokens using the o200k_base estimate.
 
+44. Removed Coven-only poison, cure and trap messages from the Ranked
+    Hypnotist action schema and listed the five remaining effects on its card.
+
 ## Future LLM game reviewer
 
 Use the saved transcripts to identify who claimed which role and when. For
