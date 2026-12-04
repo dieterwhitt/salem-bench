@@ -23,6 +23,8 @@ models:
   town: gpt-6.2-sol
   mafia: gpt-6.2-sol
   neutral: gpt-6.2-sol
+  reasoning_effort_by_model:
+    gpt-6.2-sol: low
   # override:
   #   role: Jailor
   #   model: my-local-model

@@ -6,6 +6,7 @@ from typing import Literal
 
 import yaml
 from dotenv import dotenv_values
+from openai.types.shared import ReasoningEffort
 from pydantic import (BaseModel, ConfigDict, HttpUrl, NonNegativeInt, PositiveInt,
                       SecretStr)
 
@@ -43,6 +44,8 @@ class Models(Config):
     mafia: str = "gpt-6.2-sol"
     neutral: str = "gpt-6.2-sol"
     override: ModelOverride | None = None
+    # null lets the provider choose its default for that model
+    reasoning_effort_by_model: dict[str, ReasoningEffort] = {"gpt-6.2-sol": "low"}
     credential_env_prefixes: dict[str, str] = {} # model name to env prefix
 
     def references(self) -> set[str]:
@@ -81,10 +84,11 @@ class Settings(Config):
 
 
 class Connection(BaseModel):
-    """Private endpoint and API key for an OpenAI-compatible provider."""
+    """Connection credentials and request settings for one configured model."""
 
     base_url: SecretStr
     api_key: SecretStr
+    reasoning_effort: ReasoningEffort = None # sent only when configured
 
 
 def secret_values(path: Path = Path(".env")) -> dict[str, str | None]:
@@ -110,5 +114,6 @@ def load_connections(
         prefix = models.credential_env_prefixes.get(name, "MODEL")
         connections[name] = Connection(
             base_url=required_secret(env, f"{prefix}_BASE_URL"),
-            api_key=required_secret(env, f"{prefix}_API_KEY"))
+            api_key=required_secret(env, f"{prefix}_API_KEY"),
+            reasoning_effort=models.reasoning_effort_by_model.get(name))
     return connections

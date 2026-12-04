@@ -76,6 +76,9 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
     Recounting with only the latest 15 ordinary public messages would save
     13% on total input if applied to bids, or 33% if applied to every turn.
     The measurement used o200k_base, mocked model requests, and no paid calls.
+49. Added per-model reasoning effort and configured Sol to request low effort.
+    The existing deadline still applies across the entire turn, with a legal
+    default when the provider times out or the turn expires.
 
 ## Future LLM game reviewer
 
