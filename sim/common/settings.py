@@ -18,8 +18,8 @@ class ChatCycles(Config):
 
     opening: NonNegativeInt = 1
     discussion: NonNegativeInt = 3
-    voting: NonNegativeInt = 2
-    defense: NonNegativeInt = 2
+    voting: NonNegativeInt = 1
+    defense: NonNegativeInt = 1
     judgement: NonNegativeInt = 2
     last_words: NonNegativeInt = 1
     night: NonNegativeInt = 2

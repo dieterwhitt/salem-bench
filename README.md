@@ -163,8 +163,8 @@ Later speakers can see earlier messages they were allowed to hear.
 | Day 1 opening | 1 | The living can speak publicly or whisper, then the game goes to dusk. |
 | Dawn, Day 2 onward | 0 | The game announces deaths publicly and lists survivors for spectators. |
 | Discussion | 3 | The living can speak publicly or whisper. |
-| Voting | 2 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
-| Defense | 2 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |
+| Voting | 1 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
+| Defense | 1 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |
 | Judgement | 2 | The floor reopens, including to the defendant. After chat, the other living players vote guilty, innocent or abstain. |
 | Last words | 1 | If guilty votes outweigh innocent votes, the defendant gets the floor once more before hanging. A tie or innocent majority acquits and voting can reopen. |
 | Dusk | 0 | One final chance to use a daytime ability, such as choosing a prisoner. |

@@ -44,6 +44,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 31. Skipped daytime and nighttime dead chat when the roster has no Medium, saving both bid and speech calls. Tested both phases with a forged graveyard role and with the only Medium dead.
 32. Deferred automatic two-player stalemate wins until a pending Jester haunt resolves. Tested a Transporter and Mafioso endgame with and without a haunt.
 33. Removed daytime dead chat and limited the nighttime room to nights when a living, unjailed Medium can hear the dead. Verified that a dead Medium can still choose a living player at dusk for a private seance.
+34. Set the default chat cycles to one per nomination attempt, one for defense, and two for judgement in both YAML and the built-in settings.
 
 ## Future LLM game reviewer
 

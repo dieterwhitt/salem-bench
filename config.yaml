@@ -10,8 +10,8 @@ langsmith:
 chat_cycles_per_phase:
   opening: 1
   discussion: 3
-  voting: 2
-  defense: 2
+  voting: 1
+  defense: 1
   judgement: 2
   last_words: 1
   night: 2
