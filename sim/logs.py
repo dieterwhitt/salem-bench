@@ -9,6 +9,7 @@ from pathlib import Path
 LABELS = re.compile(r"^\[\d+ ([a-z_ ]+)\] \[([^]\n]+)\](?: \[([\w ]+)\])?")
 CHANNEL_COLORS = {
     "Town chat": 32,
+    "Postgame chat": 92,
     "Mafia chat": 31,
     "Jailor chat": 33,
     "Dead chat": 35,

@@ -23,6 +23,7 @@ class ChatCycles(Config):
     judgement: NonNegativeInt = 2
     last_words: NonNegativeInt = 1
     night: NonNegativeInt = 2
+    postgame: NonNegativeInt = 3
 
 
 class ModelOverride(Config):

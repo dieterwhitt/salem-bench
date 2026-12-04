@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 from langchain_core.exceptions import ModelAuthenticationError
 from langchain_openai import ChatOpenAI
 
+from sim.common.actions import Speech
 from sim.common.agent import ProviderFailure
 from sim.common.game import Event
 from sim.logs import CHANNEL_COLORS, terminal_line
@@ -74,9 +75,11 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
         calls = 0
 
         async def decide(turn):
-            """Have the jailor select a prisoner and let other decisions pass."""
+            """Select a prisoner each day and have everyone speak after the draw."""
             nonlocal calls
             calls += 1
+            if turn.schema is Speech and turn.instruction.startswith("Postgame"):
+                return Speech(kind="message", text="Good game.")
             for tool in turn.tools:
                 if tool.__name__ == "jail":
                     tool(2 if turn.seat == 1 else 1)
@@ -106,6 +109,7 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRegex(transcript, r"\[1 night\] \[to Player [12]\] "
                                              "You are in jail tonight")
                 self.assertIn("Winning seats:", transcript)
+                self.assertEqual(transcript.count("[public] [Postgame chat]"), 45)
                 report = json.loads((first / "stats.json").read_text())
                 self.assertEqual(report["status"], "completed")
                 self.assertEqual(report["seed"], 1)
@@ -134,6 +138,7 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len(povs), 15)
                     for seat, pov in enumerate(povs, 1):
                         view = pov.read_text()
+                        self.assertEqual(view.count("[public] [Postgame chat]"), 45)
                         self.assertEqual(pov.name, f"player-{seat:02}.log")
                         self.assertIn(f"Player {seat} was assigned ", view)
                         self.assertEqual(view.count(" was assigned "), 1)

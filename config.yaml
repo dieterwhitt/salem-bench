@@ -15,6 +15,7 @@ chat_cycles_per_phase:
   judgement: 2
   last_words: 1
   night: 2
+  postgame: 3
 
 models:
   town: gpt-6.2-sol

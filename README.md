@@ -48,7 +48,7 @@ their seat, including anonymous chat and permitted whispers. Dashed headings mar
 each day and night. Audience labels identify public events and private
 recipients. The spectator transcript lists living seats and their roles at
 setup and each dawn. Agents get the current seat numbers in `living_seats`.
-A completed game ends with its outcome and winning seats.
+The game announces its outcome and winning seats before opening postgame chat.
 
 Both console choices save every transcript. Files are flushed during play
 and can be replayed with `python -m sim.logs PATH`.
@@ -168,6 +168,11 @@ Later speakers can see earlier messages they were allowed to hear.
 | Judgement | 2 | The floor reopens, including to the defendant. After chat, the other living players vote guilty, innocent or abstain. |
 | Last words | 1 | If guilty votes outweigh innocent votes, the defendant gets the floor once more before hanging. A tie or innocent majority acquits and voting can reopen. |
 | Dusk | 0 | One final chance to use a daytime ability, such as choosing a prisoner. |
+| Postgame | 3 | After a win or draw, every player, living or dead, can speak publicly or pass. |
+
+Set `chat_cycles_per_phase.postgame` to `0` to skip the discussion. Postgame
+messages appear in every transcript and count under `Postgame chat` in the
+channel statistics.
 
 A revealed Mayor's nominations and verdicts count triple. A day allows up to
 three trials and one hanging. Blackmailed players can vote but cannot chat

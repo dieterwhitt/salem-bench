@@ -15,6 +15,32 @@ from test_night import board
 
 
 class LoopTests(unittest.IsolatedAsyncioTestCase):
+    async def test_all_seats_can_discuss_the_announced_result(self):
+        game = board(Mayor, Mafioso)
+        game.death(2, "test", "Mafioso", "")
+        game[1].silenced = True
+
+        async def decide(turn: Turn):
+            """Have each player respond after seeing the final result."""
+            self.assertEqual(game.phase, "postgame")
+            self.assertIn("Town. Winning seats: [1].", turn.observation)
+            self.assertFalse(turn.tools)
+            if turn.schema is Bid:
+                return Bid(bid="EARLY" if turn.seat == 2 else "LATE")
+            if turn.seat == 2:
+                return Speech(kind="message", text="My claim fell apart.")
+            self.assertIn("My claim fell apart.", turn.observation)
+            return Speech(kind="message", text="Your will gave it away.")
+
+        self.assertEqual(await Loop(game, decide).run(), "Town")
+        for seat in game.players:
+            stats = game.stats.seats[seat]
+            self.assertEqual(stats.counts.agent_invocations, 6)
+            self.assertEqual(stats.chats_by_channel["Postgame chat"], 3)
+            self.assertIn("Your will gave it away.", game.context(seat))
+        self.assertTrue(all(e.audience is None for e in game.events
+                            if e.channel == "Postgame chat"))
+
     def test_prompt_groups_only_consecutive_visible_headers(self):
         game = board(Doctor, Mafioso)
         game.day, game.phase = 2, "discussion"
@@ -222,6 +248,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_dead_medium_selects_a_seance_at_dusk(self):
         game = board(Medium, Doctor, Mafioso)
+        game.settings.chat_cycles_per_phase.postgame = 0
         game.death(1, "test", "Medium", "")
 
         async def decide(turn: Turn):

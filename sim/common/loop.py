@@ -50,6 +50,9 @@ async def run_parallel[T](calls: Iterable[Awaitable[T]]) -> list[T]:
 
 def player_tools(game: Game, seat: int, daytime: bool) -> list[Callable]:
     """Expose only tools this seat can currently use."""
+    if game.phase == "postgame":
+        # the result is final and only chat decisions remain
+        return []
     p = game[seat]
 
     def write_scratch(text: str) -> str:
@@ -110,7 +113,8 @@ class Loop:
     def whisper_targets(self, room: Room, sender: int) -> list[int]:
         """List legal whisper recipients for both the prompt and delivery."""
         g = self.game
-        if room.audience is not None or g.revealed_mayor(sender):
+        if (room.audience is not None or g.phase == "postgame"
+                or g.revealed_mayor(sender)):
             return []
         return [s for s in g.living if s != sender and not g.revealed_mayor(s)]
 
@@ -342,7 +346,7 @@ class Loop:
         return None
 
     async def run(self) -> str:
-        """Run until victory or draw and announce all winning seats."""
+        """Announce the outcome, then open postgame chat to every seat."""
         g = self.game
         while (result := self.outcome()) is None:
             if g.day >= 6 and g.day - g.last_death_day >= 1:
@@ -367,4 +371,7 @@ class Loop:
         g.stats.outcome = result
         g.stats.winning_seats = winners
         g.emit(f"{result}. Winning seats: {winners}.")
+        if g.settings.chat_cycles_per_phase.postgame:
+            g.emit(prompt("postgame"))
+            await self.chat("postgame", Room("Postgame chat", list(g.players)))
         return result
