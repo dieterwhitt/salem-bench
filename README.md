@@ -171,15 +171,13 @@ Later speakers can see earlier messages they were allowed to hear.
 
 A revealed Mayor's nominations and verdicts count triple. A day allows up to
 three trials and one hanging. Blackmailed players can vote but cannot chat
-during the day. If the roster includes a Medium, dead players get a private
-room for the same number of cycles in each daytime chat phase. The room stays
-available after the Medium dies.
+during the day. Only living players take daytime chat turns. A dead Medium
+can choose a living player at dusk for a private seance that night.
 
 ### Who can talk at night
 
 The private rooms run at the same time. Each gets **2 cycles** by default.
-A player in two rooms takes one turn at a time across both. For example, a dead
-Medium can talk to the dead and hold a seance during the same night. Spectator
+A player in two rooms takes one turn at a time across both. Spectator
 logs show messages in the order they arrive, with each room labeled. Public town
 chat and ordinary whispers are only available during the day.
 
@@ -187,7 +185,7 @@ chat and ordinary whispers are only available during the day.
 | --- | --- |
 | Jailor chat | The Jailor and their prisoner. The prisoner sees the speaker as “Jailor.” |
 | Mafia chat | Living, unjailed Mafia, when at least two are available. |
-| Dead chat | Opens when someone is dead and the roster includes a Medium. All dead players and unjailed living Mediums can speak. A living Medium speaks as “Medium.” |
+| Dead chat | Opens when at least one player is dead and at least one living Medium is free from jail. All dead players and all unjailed living Mediums participate. Living Mediums speak as “Medium.” |
 | Medium seance | A dead Medium and one chosen living player, once per Medium per game. The living player sees “Medium.” |
 
 After the rooms finish, eligible players choose night actions privately and

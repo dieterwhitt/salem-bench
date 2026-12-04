@@ -5,7 +5,7 @@ import unittest
 from random import Random
 
 from sim.common.actions import Bid, Pair, Speech, Target, Verdict
-from sim.common.game import Game
+from sim.common.game import Event, Game
 from sim.common.loop import Loop, Room, Turn, player_tools
 from sim.common.roster import draw_roster
 from sim.common.settings import Settings
@@ -203,25 +203,45 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("publish", game.context(2))
         self.assertNotIn("write_will", [t.__name__ for t in player_tools(game, 1, True)])
 
-    async def test_dead_chat_only_runs_in_games_with_a_medium(self):
-        for role in (Doctor, Medium):
-            with self.subTest(role=role.name):
-                game = board(Jailor, Mafioso, role)
-                # use a forged graveyard role to check the actual roster
-                game.death(3, "test", "Doctor" if role is Medium else "Medium", "")
-                phases: set[str] = set()
+    async def test_dead_chat_waits_for_a_medium_who_can_hear_it(self):
+        game = board(Jailor, Medium, Doctor)
+        game.death(3, "test", "Doctor", "")
 
-                async def decide(turn: Turn):
-                    if turn.seat == 3:
-                        self.assertTrue(turn.instruction.startswith("Dead chat"))
-                        phases.add(game.phase)
-                    return turn.schema()
+        async def decide(turn: Turn):
+            """Pass every decision while counting the dead player's chat turns."""
+            return turn.schema()
 
-                loop = Loop(game, decide)
-                await loop.day_chat("discussion")
-                await loop.night()
-                expected = {"discussion", "night"} if role is Medium else set()
-                self.assertEqual(phases, expected)
+        loop = Loop(game, decide)
+        await loop.day_chat("discussion")
+        game.prisoner = 2
+        await loop.night()
+        self.assertEqual(game.stats.seats[3].counts.agent_invocations, 0)
+        await loop.night()
+        self.assertEqual(game.stats.seats[3].counts.agent_invocations,
+                         2 * game.settings.chat_cycles_per_phase.night)
+
+    async def test_dead_medium_selects_a_seance_at_dusk(self):
+        game = board(Medium, Doctor, Mafioso)
+        game.death(1, "test", "Medium", "")
+
+        async def decide(turn: Turn):
+            """Contact the Doctor before the Mafia kills them that night."""
+            if turn.seat == 1:
+                if game.phase == "dusk":
+                    next(tool for tool in turn.tools if tool.__name__ == "seance")(2)
+                else:
+                    self.assertTrue(turn.instruction.startswith("Medium seance"))
+                    if turn.schema is Speech:
+                        return Speech(kind="message", text="I can hear you.")
+            if game.phase == "night actions" and turn.seat == 3:
+                return Target(target=2)
+            return turn.schema()
+
+        await Loop(game, decide).run()
+        lines: list[Event] = [e for e in game.events if e.channel == "Medium seance"]
+        self.assertTrue(lines)
+        self.assertTrue(all(e.audience == {1, 2} for e in lines))
+        self.assertEqual(game[1].role.charges, 0)
 
     async def test_private_rooms_identify_the_channel_only_to_its_members(self):
         game = board(Jailor, Doctor, Mafioso, Blackmailer, Medium, Medium, Doctor)
