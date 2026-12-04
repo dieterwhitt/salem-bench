@@ -48,6 +48,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 35. Added three configurable public postgame chat cycles after the result. Every seat, including dead and silenced players, can discuss the game. Messages appear in all transcripts and count under Postgame chat.
 36. Labeled postgame speakers as alive or dead in player views and spectator logs.
 37. Added the configured character limit to the speech tool schema so agents can revise overlong messages and whispers before delivery. Split the delivery notices for empty and overlong text and tested a retry with a custom limit.
+38. Increased provider retry waits to 10, 20, and 40 seconds with up to two seconds of jitter. Tested short and long provider delay hints and the two-minute cutoff.
 
 ## Future LLM game reviewer
 

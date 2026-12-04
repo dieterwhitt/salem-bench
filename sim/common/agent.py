@@ -27,6 +27,7 @@ from sim.common.settings import Connection, LangSmith, required_secret, secret_v
 from sim.common.stats import GameStats
 
 MODEL_REQUEST_ATTEMPTS = 4 # the initial request plus three retries
+INITIAL_RETRY_DELAY_SECONDS = 10
 MISSING_DICT_REASON = re.compile(
     r"""\bdict['"]? object has no attribute ['"]reason['"]""")
 
@@ -57,6 +58,7 @@ def retry_delay(
     error: Exception, attempt: int, *, stream_retry: bool = False
 ) -> float | None:
     """Return the wait for a temporary failure, or stop on a permanent error."""
+    retry_after = 0.0
     if isinstance(error, APIStatusError):
         headers = error.response.headers
         retry_hint = headers.get("x-should-retry")
@@ -72,19 +74,21 @@ def retry_delay(
             # providers can specify milliseconds, seconds or an http date
             try:
                 unit = 1000 if headers.get("retry-after-ms") else 1
-                seconds = float(value) / unit
+                retry_after = float(value) / unit
             except ValueError:
                 try:
-                    seconds = parsedate_to_datetime(value).timestamp() - time()
+                    retry_after = parsedate_to_datetime(value).timestamp() - time()
                 except (TypeError, ValueError, OverflowError):
-                    seconds = 0
-            if seconds > 0:
-                return seconds if seconds <= 120 else None
+                    pass # use local backoff for an invalid date
+            if retry_after > 120:
+                # the provider requires a longer wait than the game allows
+                return None
     elif not (isinstance(error, APIConnectionError)
               or isinstance(error, ModelError) and error.is_retryable):
         return None
     # spread simultaneous seats across the backoff window
-    return 2 ** (attempt - 1) * uniform(0.75, 1)
+    backoff = INITIAL_RETRY_DELAY_SECONDS * 2 ** (attempt - 1)
+    return min(120, max(backoff, retry_after) + uniform(0, 2))
 
 
 def provider_message(error: Exception, profile: Connection) -> str:

@@ -80,9 +80,11 @@ with the counts so far. The smoke test exercises one turn separately.
 Temporary provider errors get up to three retries per model request, including
 requests made after a tool runs. Completed tools run only once. Each failed
 attempt writes the seat, model, attempt number and provider message to stderr
-and, during a full game, to `spectator.log`. Retries use backoff and honor
-provider retry delays up to two minutes. Invalid credentials, exhausted quota
-and provider instructions to stop cause an immediate failure.
+and, during a full game, to `spectator.log`. The three retries wait 10, 20,
+and 40 seconds, plus up to two random seconds to stagger players. A longer
+`Retry-After` takes precedence. The total wait for each retry is capped at two
+minutes. If the provider requests more than two minutes, tells the sim to stop,
+or reports invalid credentials or exhausted quota, the request fails immediately.
 If a provider reports that a dictionary has no `reason` attribute while
 decoding a reply, the next eligible attempt requests a streamed response
 from the same endpoint. It counts toward the same retry limit.

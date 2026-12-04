@@ -75,18 +75,20 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         model = AsyncMock(side_effect=[timeout, tool, busy, busy, busy, bid])
         turn = self.loop.turn(1, Bid, "Choose a bid", [append_note])
         with (patch.object(ChatOpenAI, "ainvoke", model),
+              patch("sim.common.agent.uniform", return_value=0),
               patch("sim.common.agent.sleep", new_callable=AsyncMock) as sleep,
               redirect_stderr(io.StringIO()) as stderr):
             self.assertEqual(await self.loop.decide(turn), Bid(bid="EARLY"))
         self.assertEqual(model.await_count, 6)
         self.assertEqual(self.game[1].scratch, "x")
         self.assertEqual(self.game.stats.seats[1].counts.turns, 1)
-        self.assertEqual([c.args[0] for c in sleep.await_args_list[1:]], [2] * 3)
+        waits: list[float] = [call.args[0] for call in sleep.await_args_list]
+        self.assertEqual(waits, [10, 10, 20, 40])
         log = self.log.getvalue()
         self.assertEqual(stderr.getvalue(), log)
         self.assertEqual(len(log.splitlines()), 4)
         self.assertIn("Request timed out.", log)
-        self.assertIn("attempt 3/4, retry in 2.0s: HTTP 503 (busy)", log)
+        self.assertIn("attempt 3/4, retry in 40.0s: HTTP 503 (busy)", log)
         self.assertIn("Provider detail for [redacted] with [redacted]", log)
 
     async def test_exhausted_and_permanent_failures_stop(self):
@@ -185,9 +187,17 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
     def test_stream_retry_respects_provider_instructions_and_credentials(self):
         error = self.status_error(400, "bad_request")
         self.assertIsNone(retry_delay(error, 1))
-        self.assertEqual(retry_delay(error, 1, stream_retry=True), 2)
+        with patch("sim.common.agent.uniform", return_value=2):
+            self.assertEqual(retry_delay(error, 1, stream_retry=True), 12)
         error.response.headers["x-should-retry"] = "false"
         self.assertIsNone(retry_delay(error, 1, stream_retry=True))
         for status, code in [(401, "invalid_api_key"), (429, "insufficient_quota")]:
             error = self.status_error(status, code)
             self.assertIsNone(retry_delay(error, 1, stream_retry=True))
+
+    def test_longer_provider_waits_and_two_minute_cutoff(self):
+        error = self.status_error(429, "rate_limit_exceeded")
+        with patch("sim.common.agent.uniform", return_value=2):
+            for seconds, delay in ((60, 62), (120, 120), (121, None)):
+                error.response.headers["retry-after"] = str(seconds)
+                self.assertEqual(retry_delay(error, 3), delay)
