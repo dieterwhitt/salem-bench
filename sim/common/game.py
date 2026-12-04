@@ -130,7 +130,10 @@ class Game:
             seat = int(match[1])
             return f"Player {seat} ({self[seat].role.name})"
 
-        prefix = f"Player {speaker}: " if speaker is not None else ""
+        status = ""
+        if channel == "Postgame chat" and speaker is not None:
+            status = " [alive]" if self[speaker].alive else " [dead]"
+        prefix = f"Player {speaker}{status}: " if speaker is not None else ""
         public = f"{alias}: " if alias else prefix
         spectator = re.sub(r"\bPlayer (\d+)\b", label, prefix + text)
         event = Event(self.day, self.phase, public + text + content,

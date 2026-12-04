@@ -171,8 +171,8 @@ Later speakers can see earlier messages they were allowed to hear.
 | Postgame | 3 | After a win or draw, every player, living or dead, can speak publicly or pass. |
 
 Set `chat_cycles_per_phase.postgame` to `0` to skip the discussion. Postgame
-messages appear in every transcript and count under `Postgame chat` in the
-channel statistics.
+messages label each speaker as `[alive]` or `[dead]` in every transcript and
+count under `Postgame chat` in the channel statistics.
 
 A revealed Mayor's nominations and verdicts count triple. A day allows up to
 three trials and one hanging. Blackmailed players can vote but cannot chat

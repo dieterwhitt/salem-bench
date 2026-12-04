@@ -29,7 +29,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
                 return Bid(bid="EARLY" if turn.seat == 2 else "LATE")
             if turn.seat == 2:
                 return Speech(kind="message", text="My claim fell apart.")
-            self.assertIn("My claim fell apart.", turn.observation)
+            self.assertIn("Player 2 [dead]: My claim fell apart.", turn.observation)
             return Speech(kind="message", text="Your will gave it away.")
 
         self.assertEqual(await Loop(game, decide).run(), "Town")
@@ -37,9 +37,14 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
             stats = game.stats.seats[seat]
             self.assertEqual(stats.counts.agent_invocations, 6)
             self.assertEqual(stats.chats_by_channel["Postgame chat"], 3)
-            self.assertIn("Your will gave it away.", game.context(seat))
-        self.assertTrue(all(e.audience is None for e in game.events
-                            if e.channel == "Postgame chat"))
+            self.assertIn("Player 1 [alive]: Your will gave it away.",
+                          game.context(seat))
+        chat: list[Event] = [e for e in game.events if e.channel == "Postgame chat"]
+        self.assertIn("Player 2 (Mafioso) [dead]: My claim fell apart.",
+                      chat[0].render(None))
+        self.assertIn("Player 1 (Mayor) [alive]: Your will gave it away.",
+                      chat[1].render(None))
+        self.assertTrue(all(e.audience is None for e in chat))
 
     def test_prompt_groups_only_consecutive_visible_headers(self):
         game = board(Doctor, Mafioso)

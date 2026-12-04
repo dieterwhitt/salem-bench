@@ -46,6 +46,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 33. Removed daytime dead chat and limited the nighttime room to nights when a living, unjailed Medium can hear the dead. Verified that a dead Medium can still choose a living player at dusk for a private seance.
 34. Set the default chat cycles to one per nomination attempt, one for defense, and two for judgement in both YAML and the built-in settings.
 35. Added three configurable public postgame chat cycles after the result. Every seat, including dead and silenced players, can discuss the game. Messages appear in all transcripts and count under Postgame chat.
+36. Labeled postgame speakers as alive or dead in player views and spectator logs.
 
 ## Future LLM game reviewer
 
