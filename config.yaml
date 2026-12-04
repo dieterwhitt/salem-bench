@@ -1,3 +1,4 @@
+agent_turn_timeout_seconds: 120
 message_char_limit: 150
 will_char_limit: 1000
 scratch_space_char_limit: 2000

@@ -61,11 +61,13 @@ individual winners such as a Jester. A draw has a null winning faction.
 
 - `days_started` includes the opening day and the final dawn. `nights_started`
   counts nights actually entered. `agent_invocations` counts attempted agent
-  calls and `turns` counts validated decisions returned.
+  calls and `turns` counts resolved decisions. `timed_out_turns` counts the
+  subset that used the default action after a timeout.
 - `model_replies` includes tool follow-ups in returned agent conversations.
   Token totals sum the provider metadata on `replies_with_usage` replies.
 - `chats` and `chats_by_channel` count delivered player messages. Each whisper
-  counts once. Explicit passes and rejected messages have separate counts.
+  counts once. Passes, including timeout defaults, and rejected messages have
+  separate counts.
 - `teammate_whispers` counts whispers sent within Town or within Mafia.
   `nominations_with_teammate` counts a player's valid nominations where another
   teammate chose the same target on that ballot. Nominations and verdict counts
@@ -77,7 +79,15 @@ A full run starts with status `running` and writes `completed` at the end.
 If it exits on an exception or keyboard interrupt, it writes `incomplete`
 with the counts so far. The smoke test exercises one turn separately.
 
-Temporary provider errors get up to three retries per model request, including
+Set `agent_turn_timeout_seconds` in `config.yaml` to set the time limit for
+each agent decision. The default is 120 seconds. The system prompt gives agents
+this limit, which covers all model calls, tool calls, and retry waits for that
+turn. If the deadline expires or the provider reports a timeout, that seat
+immediately uses its default. Bids default to `MIDDLE`, chat passes, verdicts
+abstain, and nominations and night actions select no target. Completed tool
+actions still count. The console and spectator log record the fallback.
+
+Other temporary provider errors get up to three retries per model request, including
 requests made after a tool runs. Completed tools run only once. Each failed
 attempt writes the seat, model, attempt number and provider message to stderr
 and, during a full game, to `spectator.log`. The three retries wait 10, 20,

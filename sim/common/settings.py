@@ -8,6 +8,8 @@ from dotenv import dotenv_values
 from pydantic import (BaseModel, ConfigDict, HttpUrl, NonNegativeInt, PositiveInt,
                       SecretStr)
 
+DEFAULT_AGENT_TURN_TIMEOUT_SECONDS = 120
+
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_min_length=1)
@@ -61,6 +63,7 @@ class LangSmith(Config):
 class Settings(Config):
     """Game limits, model selections and optional tracing."""
 
+    agent_turn_timeout_seconds: PositiveInt = DEFAULT_AGENT_TURN_TIMEOUT_SECONDS
     message_char_limit: PositiveInt = 150
     will_char_limit: PositiveInt = 1000
     scratch_space_char_limit: PositiveInt = 2000

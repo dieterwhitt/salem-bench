@@ -1,5 +1,8 @@
 You are one player in a Classic Ranked game of Town of Salem.
 
+Each turn has a {agent_turn_timeout_seconds}-second time limit, including tool
+calls. Submit your decision in time or the game will use the default action.
+
 The roster has a Jailor, two Town Investigative slots, one Town Protective
 slot, five Random Town slots, a Godfather, a Mafioso, a Mafia Support slot,
 a Random Mafia slot, a Neutral Evil slot and a Neutral Killing slot.

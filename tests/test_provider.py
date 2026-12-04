@@ -1,5 +1,6 @@
 # dieter whittngham
 # 12/03/2026
+import asyncio
 import io
 import json
 import unittest
@@ -7,14 +8,15 @@ from contextlib import redirect_stderr
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from langchain_core.exceptions import ModelTimeoutError
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
-from openai import APIStatusError, APITimeoutError
+from openai import APIConnectionError, APIStatusError, APITimeoutError
 from openai.types.responses import ResponseError
 
-from sim.common.actions import Bid, Speech
+from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
 from sim.common.agent import Agents, ProviderFailure, retry_delay
-from sim.common.loop import Loop
+from sim.common.loop import Loop, player_tools
 from sim.common.settings import Connection
 from sim.roles import Doctor, Mafioso
 from test_night import board
@@ -66,13 +68,13 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             self.game[1].scratch += "x"
             return "Saved"
 
-        timeout = APITimeoutError(self.request)
+        disconnected = APIConnectionError(request=self.request)
         busy = self.status_error(503, "busy")
         tool = AIMessage(content="", tool_calls=[
             {"id": "note", "name": "append_note", "args": {}}])
         bid = AIMessage(content="", tool_calls=[
             {"id": "bid", "name": "Bid", "args": {"bid": "EARLY"}}])
-        model = AsyncMock(side_effect=[timeout, tool, busy, busy, busy, bid])
+        model = AsyncMock(side_effect=[disconnected, tool, busy, busy, busy, bid])
         turn = self.loop.turn(1, Bid, "Choose a bid", [append_note])
         with (patch.object(ChatOpenAI, "ainvoke", model),
               patch("sim.common.agent.uniform", return_value=0),
@@ -87,9 +89,67 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         log = self.log.getvalue()
         self.assertEqual(stderr.getvalue(), log)
         self.assertEqual(len(log.splitlines()), 4)
-        self.assertIn("Request timed out.", log)
+        self.assertIn("Connection error", log)
         self.assertIn("attempt 3/4, retry in 40.0s: HTTP 503 (busy)", log)
         self.assertIn("Provider detail for [redacted] with [redacted]", log)
+
+    async def test_timeouts_use_the_turn_default_without_retrying(self):
+        for schema, error in (
+            (Bid, APITimeoutError(self.request)),
+            (Speech, httpx.ReadTimeout("sk-test timed out")),
+            (Verdict, self.status_error(504, "gateway_timeout")),
+            (Target, self.status_error(408, "request_timeout")),
+            (Target, self.status_error(500, "gateway_timeout")),
+            (Pair, ModelTimeoutError("Slow model")),
+            (Response, ValueError({"code": "timeout", "message": "Too slow"})),
+        ):
+            with self.subTest(schema=schema):
+                model = AsyncMock(side_effect=error)
+                with (patch.object(ChatOpenAI, "ainvoke", model),
+                      patch("sim.common.agent.sleep", AsyncMock()) as wait,
+                      redirect_stderr(io.StringIO()) as stderr):
+                    reply = await self.loop.decide(self.loop.turn(1, schema, "Act."))
+                self.assertEqual(reply, schema())
+                model.assert_awaited_once()
+                wait.assert_not_awaited()
+                self.assertIn(f"using default {schema.__name__}", stderr.getvalue())
+        counts = self.game.stats.seats[1].counts
+        self.assertEqual(counts.timed_out_turns, 7)
+        self.assertEqual(counts.model_replies, 0)
+        self.assertNotIn("sk-test", self.log.getvalue())
+
+    async def test_deadline_after_a_tool_call_only_defaults_the_slow_seat(self):
+        profile = Connection(base_url="https://local.test/v1", api_key="test")
+        agents = Agents({"default": profile}, self.game.stats, self.log,
+                        agent_turn_timeout_seconds=1)
+        loop = Loop(self.game, agents.decide)
+        tool_reply = AIMessage(content="", tool_calls=[{
+            "id": "scratch", "name": "write_scratch", "args": {"text": "saved"}}],
+            usage_metadata={"input_tokens": 3, "output_tokens": 2,
+                            "total_tokens": 5})
+        early = AIMessage(content="", tool_calls=[{
+            "id": "bid", "name": "Bid", "args": {"bid": "EARLY"}}])
+
+        async def invoke(messages, config, **kwargs):
+            """Let one seat bid while the other stalls after writing its scratch."""
+            self.assertIn("1-second time limit", messages[0].content)
+            if "You are Player 2." in messages[1].content:
+                return early
+            if messages[-1].type == "tool":
+                await asyncio.Event().wait()
+            return tool_reply
+
+        turns = [loop.turn(s, Bid, "Bid.", player_tools(self.game, s, True))
+                 for s in self.game.players]
+        with (patch.object(ChatOpenAI, "ainvoke", AsyncMock(side_effect=invoke)),
+              redirect_stderr(io.StringIO())):
+            replies = await asyncio.wait_for(loop.ask(turns), 5)
+        self.assertEqual(replies, {1: Bid(), 2: Bid(bid="EARLY")})
+        self.assertEqual(self.game[1].scratch, "saved")
+        self.assertEqual(self.game.stats.seats[1].counts.input_tokens, 3)
+        self.assertEqual(self.game.stats.seats[1].counts.model_replies, 1)
+        self.assertEqual(self.game.stats.seats[2].counts.timed_out_turns, 0)
+        self.assertIn("1s turn deadline reached", self.log.getvalue())
 
     async def test_exhausted_and_permanent_failures_stop(self):
         turn = self.loop.turn(2, Bid, "Choose a bid")

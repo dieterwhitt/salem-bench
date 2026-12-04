@@ -63,8 +63,9 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
         if (line := event.render(viewer)) is not None:
             print(terminal_line(line), flush=True)
 
+    timeout_seconds = settings.agent_turn_timeout_seconds
     if args.smoke_test:
-        agents = Agents(connections)
+        agents = Agents(connections, agent_turn_timeout_seconds=timeout_seconds)
         game = Game(players, settings, rng, display)
         loop = Loop(game, agents.decide)
         seat = viewer or 1
@@ -109,7 +110,8 @@ async def play(args: argparse.Namespace, settings: Settings) -> None:
         game.stats.save(stats_path, seed, "running")
         status = "incomplete"
         try:
-            agents = Agents(connections, game.stats, error_log=spectator)
+            agents = Agents(connections, game.stats, error_log=spectator,
+                            agent_turn_timeout_seconds=timeout_seconds)
             await Loop(game, agents.decide).run()
             status = "completed"
         finally:

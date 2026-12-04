@@ -17,6 +17,9 @@ from sim.common.settings import Settings, load_connections
 class SettingsTests(unittest.TestCase):
     def test_yaml_defaults_and_validation(self):
         self.assertEqual(Settings.load(Path("config.yaml")), Settings())
+        self.assertEqual(Settings().agent_turn_timeout_seconds, 120)
+        with self.assertRaises(ValidationError):
+            Settings(agent_turn_timeout_seconds=0)
         with self.assertRaises(ValidationError):
             Settings(message_limit=5)
         with self.assertRaises(ValidationError):

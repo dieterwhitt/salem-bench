@@ -4,6 +4,7 @@ from functools import cache
 from pathlib import Path
 
 from sim.common.role import Role
+from sim.common.settings import DEFAULT_AGENT_TURN_TIMEOUT_SECONDS
 from sim.roles import RANKED_ROLES
 
 COMMON_PROMPTS = Path(__file__).with_name("prompts")
@@ -28,7 +29,10 @@ def role_card(role: type[Role]) -> str:
 
 
 @cache
-def system_prompt() -> str:
-    """Build one public rules reference for every seat and game."""
+def system_prompt(
+    agent_turn_timeout_seconds: int = DEFAULT_AGENT_TURN_TIMEOUT_SECONDS,
+) -> str:
+    """Build the shared rules and time limit for this game."""
     cards = "\n\n".join(role_card(role) for role in RANKED_ROLES)
-    return prompt("system", role_cards=cards)
+    return prompt("system", role_cards=cards,
+                  agent_turn_timeout_seconds=agent_turn_timeout_seconds)

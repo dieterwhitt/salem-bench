@@ -2,7 +2,7 @@
 # 12/03/2026
 import re
 import sys
-from asyncio import sleep
+from asyncio import sleep, timeout
 from collections.abc import Iterator
 from contextlib import contextmanager
 from email.utils import parsedate_to_datetime
@@ -10,24 +10,28 @@ from random import uniform
 from time import time
 from typing import TextIO
 
+from httpx import TimeoutException
 from langchain.agents import create_agent
 from langchain.agents.middleware import wrap_model_call
 from langchain.agents.structured_output import ToolStrategy
-from langchain_core.exceptions import ModelAPIError, ModelError
+from langchain_core.exceptions import ModelAPIError, ModelError, ModelTimeoutError
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from langsmith import Client, tracing_context
-from openai import APIConnectionError, APIStatusError, OpenAIError
+from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAIError
 from openai.types.responses import ResponseError
 
 from sim.common.actions import Response, speech_schema
 from sim.common.loop import Turn
 from sim.common.prompts import system_prompt
-from sim.common.settings import Connection, LangSmith, required_secret, secret_values
+from sim.common.settings import (DEFAULT_AGENT_TURN_TIMEOUT_SECONDS, Connection,
+                                 LangSmith, required_secret, secret_values)
 from sim.common.stats import GameStats
 
 MODEL_REQUEST_ATTEMPTS = 4 # the initial request plus three retries
 INITIAL_RETRY_DELAY_SECONDS = 10
+TIMEOUT_CODES = {"timeout", "request_timeout", "gateway_timeout",
+                 "vector_store_timeout"}
 MISSING_DICT_REASON = re.compile(
     r"""\bdict['"]? object has no attribute ['"]reason['"]""")
 
@@ -49,15 +53,27 @@ def response_failure(error: ValueError) -> ModelError | None:
     message = f"{code}: {body['message']}" if code else body["message"]
     if not code and MISSING_DICT_REASON.search(message):
         return ModelAPIError(message)
-    if code in ("server_error", "rate_limit_exceeded", "vector_store_timeout"):
+    if code in TIMEOUT_CODES:
+        return ModelTimeoutError(message)
+    if code in ("server_error", "rate_limit_exceeded"):
         return ModelAPIError(message)
     return ModelError(message)
+
+
+def provider_timed_out(error: Exception) -> bool:
+    """Recognize transport timeouts and explicit timeout responses from a gateway."""
+    return (isinstance(error, (APITimeoutError, ModelTimeoutError,
+                               TimeoutError, TimeoutException))
+            or isinstance(error, APIStatusError)
+            and (error.status_code in {408, 504} or error.code in TIMEOUT_CODES))
 
 
 def retry_delay(
     error: Exception, attempt: int, *, stream_retry: bool = False
 ) -> float | None:
     """Return the wait for a temporary failure, or stop on a permanent error."""
+    if provider_timed_out(error):
+        return None
     retry_after = 0.0
     if isinstance(error, APIStatusError):
         headers = error.response.headers
@@ -66,7 +82,7 @@ def retry_delay(
         if no_quota or retry_hint == "false":
             # repeating a request cannot restore an exhausted balance
             return None
-        if (error.status_code not in {408, 409, 429} and error.status_code < 500
+        if (error.status_code not in {409, 429} and error.status_code < 500
                 and not (stream_retry and error.status_code in {400, 422})
                 and retry_hint != "true"):
             return None
@@ -137,17 +153,28 @@ def agent_tracing(settings: LangSmith) -> Iterator[None]:
 class Agents:
     """Run independent LangChain turns on the configured model connections."""
 
-    def __init__(self, connections: dict[str, Connection],
-                 stats: GameStats | None = None, error_log: TextIO | None = None):
+    def __init__(
+        self, connections: dict[str, Connection],
+        stats: GameStats | None = None, error_log: TextIO | None = None, *,
+        agent_turn_timeout_seconds: int = DEFAULT_AGENT_TURN_TIMEOUT_SECONDS,
+    ):
         self.connections = connections # credentials to redact from diagnostics
         self.error_log = error_log # optional spectator transcript for this game
         self.stats = stats # optional per-seat provider usage for a game report
+        self.timeout_seconds = agent_turn_timeout_seconds # shared by all turn steps
         self.models = { # shared clients, with a new conversation for each turn
             name: ChatOpenAI(model=name,
                              base_url=profile.base_url.get_secret_value(),
-                             api_key=profile.api_key, timeout=60, max_retries=0)
+                             api_key=profile.api_key, timeout=self.timeout_seconds,
+                             max_retries=0)
             for name, profile in connections.items()
         }
+
+    def log_provider(self, line: str) -> None:
+        """Write a provider diagnostic to the console and spectator log."""
+        print(line, file=sys.stderr, flush=True)
+        if self.error_log is not None:
+            print(line, file=self.error_log, flush=True)
 
     async def decide(self, turn: Turn) -> Response:
         """Offer seat-scoped tools and require one typed final decision."""
@@ -156,7 +183,8 @@ class Agents:
             """Retry only this model request so completed tools run once."""
             for attempt in range(1, MODEL_REQUEST_ATTEMPTS + 1):
                 try:
-                    return await handler(request)
+                    response = await handler(request)
+                    break
                 except (OpenAIError, ModelError, ValueError,
                         AttributeError) as error:
                     if isinstance(error, AttributeError):
@@ -175,6 +203,9 @@ class Agents:
                                     and not request.model_settings.get("stream"))
                     delay = (retry_delay(error, attempt, stream_retry=stream_retry)
                              if attempt < MODEL_REQUEST_ATTEMPTS else None)
+                    if delay is None and provider_timed_out(error):
+                        # a provider timeout ends this decision immediately
+                        raise TimeoutError(message) from error
                     action = ("stopping" if delay is None
                               else f"retry in {delay:.1f}s")
                     if stream_retry and delay is not None:
@@ -184,30 +215,44 @@ class Agents:
                     line = (f"[provider] Player {turn.seat} ({turn.model}), "
                             f"attempt {attempt}/{MODEL_REQUEST_ATTEMPTS}, "
                             f"{action}: {message}")
-                    print(line, file=sys.stderr, flush=True)
-                    if self.error_log is not None:
-                        print(line, file=self.error_log, flush=True)
+                    self.log_provider(line)
                     if delay is None:
                         raise ProviderFailure(line) from None
                     await sleep(delay)
 
+            if self.stats is not None:
+                # count completed replies even if a later tool follow-up times out
+                counts = self.stats.seats[turn.seat].counts
+                for reply in response.result:
+                    if isinstance(reply, AIMessage):
+                        counts.model_replies += 1
+                        if usage := reply.usage_metadata:
+                            counts.replies_with_usage += 1
+                            counts.input_tokens += usage["input_tokens"]
+                            counts.output_tokens += usage["output_tokens"]
+            return response
+
         schema = (speech_schema(turn.message_char_limit)
                   if turn.message_char_limit is not None else turn.schema)
         agent = create_agent(self.models[turn.model], tools=turn.tools,
-                             system_prompt=system_prompt(),
+                             system_prompt=system_prompt(self.timeout_seconds),
                              middleware=[retry_request],
                              response_format=ToolStrategy(schema))
         message = turn.observation + "\n\n" + turn.instruction
-        result = await agent.ainvoke({"messages": [{"role": "user",
-                                                    "content": message}]},
-                                     config={"recursion_limit": 12})
-        if self.stats is not None:
-            counts = self.stats.seats[turn.seat].counts
-            for reply in result["messages"]:
-                if isinstance(reply, AIMessage):
-                    counts.model_replies += 1
-                    if usage := reply.usage_metadata:
-                        counts.replies_with_usage += 1
-                        counts.input_tokens += usage["input_tokens"]
-                        counts.output_tokens += usage["output_tokens"]
+        try:
+            async with timeout(self.timeout_seconds):
+                result = await agent.ainvoke({"messages": [{"role": "user",
+                                                            "content": message}]},
+                                             config={"recursion_limit": 12})
+        except (TimeoutError, TimeoutException) as error:
+            default = turn.schema()
+            detail = provider_message(error, self.connections[turn.model])
+            detail = detail or f"{self.timeout_seconds}s turn deadline reached"
+            self.log_provider(
+                f"[provider] Player {turn.seat} ({turn.model}) timed out, "
+                f"using default {turn.schema.__name__} {default.model_dump_json()}: "
+                f"{detail}")
+            if self.stats is not None:
+                self.stats.seats[turn.seat].counts.timed_out_turns += 1
+            return default
         return result["structured_response"]

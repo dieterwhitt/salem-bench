@@ -13,13 +13,14 @@ class Counts:
     """Additive activity counters for one player or the whole game."""
 
     agent_invocations: int = 0 # decision calls started, including failed attempts
-    turns: int = 0 # validated agent decisions returned
+    turns: int = 0 # resolved decisions, including timeout defaults
+    timed_out_turns: int = 0 # turns resolved using the default after a timeout
     model_replies: int = 0 # includes follow-ups after tool use
     replies_with_usage: int = 0 # denominator for provider token coverage
     input_tokens: int = 0
     output_tokens: int = 0
     chats: int = 0 # delivered player messages across all channels
-    chat_passes: int = 0 # explicit passes on a speaking turn
+    chat_passes: int = 0 # speaking turns resolved as passes
     rejected_chats: int = 0 # attempted messages the room did not deliver
     teammate_whispers: int = 0 # whispers sent to another member of the same faction
     nominations_cast: int = 0 # one per valid selection regardless of vote weight

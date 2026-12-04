@@ -49,6 +49,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 36. Labeled postgame speakers as alive or dead in player views and spectator logs.
 37. Added the configured character limit to the speech tool schema so agents can revise overlong messages and whispers before delivery. Split the delivery notices for empty and overlong text and tested a retry with a custom limit.
 38. Increased provider retry waits to 10, 20, and 40 seconds with up to two seconds of jitter. Tested short and long provider delay hints and the two-minute cutoff.
+39. Added a configurable 120-second turn deadline to the system prompt. Timeouts log and count the default action without retrying. A simulated game completed after 30 HTTP 504 responses, one request per turn.
 
 ## Future LLM game reviewer
 
