@@ -74,17 +74,21 @@ Each phase with a chat will have a set amount of chat cycles. The number of cycl
 for each phase should be configurable from settings with defaults proportional
 to the times of those sections in the real game.
 
-Each chat cycle starts with a bidding round. Each player agent is invoked in parallel with
+Each chat cycle starts with a bidding round. Eligible players bid in parallel with
 the current chat and event log of that day/night cycle up to that point. This
 includes events/messages that only that player can see, such as whispers. It also
 includes the current chat cycle and the total cycles for the phase. (ex. chat cycle 1/5)
 
-Agents bid EARLY, MIDDLE, or LATE. The groups speak in that order. With
-`chat_speech_mode: batched_by_bid` (default), tied agents choose simultaneously
-and the game delivers the group's messages in seeded order. With `sequential`,
-each tied agent speaks after the previous message is delivered. Each seat sees
-only messages it can hear. Messages and whispers have a configurable character
-limit, default 150.
+Agents bid PASS to skip speaking, or EARLY, MIDDLE, or LATE to speak in that
+order. With `chat_speech_mode: sequential` (default), tied speakers take turns
+in seeded order and see earlier messages they can hear. With `batched_by_bid`,
+tied speakers decide simultaneously. The character limit defaults to 125.
+
+Daytime messages and whispers cost one credit each. Each living player starts
+with `daily_chat_credits` and gains `additional_chat_credits_per_trial` when
+a defendant goes on trial, capped at the starting grant plus one refill.
+Public trial speech by the defendant is free. Passing, voting, role abilities,
+night chat and postgame chat are free.
 
 Once all chat cycles have completed, the phase ends. Chat phases are for chatting
 only, and other decisions like voting will require their own phase (ex. after chat),

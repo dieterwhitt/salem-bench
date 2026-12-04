@@ -4,7 +4,7 @@ import asyncio
 import unittest
 from random import Random
 
-from sim.common.actions import Bid, Pair, Speech, Target, Verdict
+from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
 from sim.common.game import Event, Game
 from sim.common.loop import Loop, Room, Turn, player_tools
 from sim.common.roster import draw_roster
@@ -19,6 +19,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         game = board(Mayor, Mafioso)
         game.death(2, "test", "Mafioso", "")
         game[1].silenced = True
+        game[1].day_chat_credits = 0
 
         async def decide(turn: Turn):
             """Have each player respond after seeing the final result."""
@@ -137,6 +138,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_tied_speakers_finish_together_before_the_next_bid_group(self):
         game = board(Doctor, Mafioso, Mayor, Blackmailer)
+        game.settings.chat_speech_mode = "batched_by_bid"
         started = asyncio.Event()
         answered = asyncio.Event()
 
@@ -167,7 +169,6 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_sequential_ties_see_each_preceding_speech_in_seeded_order(self):
         game = board(Doctor, Mafioso, Mayor, Blackmailer)
-        game.settings.chat_speech_mode = "sequential"
         spoken: list[int] = []
 
         async def decide(turn: Turn):
@@ -182,6 +183,93 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
         await Loop(game, decide).day_chat("opening")
         self.assertEqual(spoken, [1, 2, 4, 3])
+
+    async def test_day_budget_counts_passes_and_preserves_role_tools(self):
+        game = board(Doctor, Mafioso, Mayor)
+        game.settings.daily_chat_credits = 1
+        game.settings.chat_cycles_per_phase.discussion = 3
+        game.begin_period("dawn")
+
+        async def decide(turn: Turn):
+            """Spend each seat's credit at a different point in the day."""
+            if turn.schema is Response:
+                self.assertEqual(turn.seat, 3)
+                next(t for t in turn.tools if t.__name__ == "reveal")()
+                return Response()
+            if turn.schema is Bid:
+                self.assertIn("Your chat credits: 1", turn.instruction)
+                if turn.seat == 2 and "1/3" in turn.instruction:
+                    return Bid(bid="PASS")
+                return Bid(bid="LATE")
+            if turn.seat == 1:
+                return Speech(kind="whisper", recipient=2, text="Check my will.")
+            if turn.seat == 2 and "2/3" in turn.instruction:
+                return Speech()
+            return Speech(kind="message", text="I visited 1.")
+
+        loop = Loop(game, decide)
+        loop.deliver(Room("Town chat", game.living), 1,
+                     Speech(kind="whisper", recipient=1, text="Invalid."))
+        self.assertEqual(game[1].day_chat_credits, 1)
+        await loop.day_chat("discussion")
+        await loop.day_chat("voting")
+        self.assertEqual([p.day_chat_credits for p in game.players.values()],
+                         [0, 0, 0])
+        self.assertTrue(game.revealed_mayor(3))
+        report = game.stats.report(1, "running")
+        summary, players = report["summary"], report["players"]
+        self.assertEqual(summary["chats_by_channel"], {"Whisper": 1, "Town chat": 2})
+        self.assertEqual(players[1]["agent_invocations"], 2)
+        self.assertEqual(players[2]["agent_invocations"], 5)
+        self.assertEqual(players[3]["agent_invocations"], 3)
+        self.assertEqual(summary["voluntary_pass_bids"], 1)
+        self.assertEqual(summary["voluntary_speech_passes"], 1)
+        self.assertEqual(summary["rejected_chats"], 1)
+        self.assertEqual(summary["exhausted_chat_cycles"], 7)
+        game.begin_period("dawn")
+        self.assertTrue(all(p.day_chat_credits == 1 for p in game.players.values()))
+
+    async def test_trial_refills_and_free_defendant_speech(self):
+        game = board(Doctor, Doctor, Mafioso)
+        game.settings.daily_chat_credits = 1
+        game.settings.additional_chat_credits_per_trial = 2
+        game.settings.chat_cycles_per_phase.judgement = 3
+        game.begin_period("dawn")
+        game[1].day_chat_credits = game[2].day_chat_credits = 0
+        nominate = False
+        trial_balances: list[list[int]] = []
+
+        async def decide(turn: Turn):
+            """Acquit once, then hang the same defendant after a second trial."""
+            if turn.schema is Target:
+                return Target(target=1 if nominate and turn.seat != 1 else None)
+            if turn.schema is Verdict:
+                vote = "guilty" if len(trial_balances) == 2 else "innocent"
+                return Verdict(vote=vote)
+            if turn.schema is Bid:
+                if turn.seat == 1 and game.phase == "defense":
+                    trial_balances.append([p.day_chat_credits
+                                           for p in game.players.values()])
+                return Bid(bid="EARLY" if turn.seat == 1 else "PASS")
+            self.assertEqual(turn.seat, 1)
+            if game.phase == "judgement" and "3/3" not in turn.instruction:
+                # both whispers cost a credit even though the sender is on trial
+                return Speech(kind="whisper", recipient=2, text="Check 3.")
+            if game.phase in {"judgement", "last_words"}:
+                self.assertEqual(game[1].day_chat_credits, 0)
+                self.assertIn("player numbers: []", turn.instruction)
+            return Speech(kind="message", text="Read my will.")
+
+        loop = Loop(game, decide)
+        await loop.trials()
+        self.assertEqual([p.day_chat_credits for p in game.players.values()],
+                         [0, 0, 1])
+        nominate = True
+        await loop.trials()
+        self.assertEqual(trial_balances, [[2, 2, 3], [2, 3, 3]])
+        self.assertFalse(game[1].alive)
+        self.assertEqual(game.stats.seats[1].chats_by_channel,
+                         {"Town chat": 5, "Whisper": 4})
 
     async def test_weighted_trial_and_jester_haunt(self):
         game = board(Mayor, Jester, Mafioso, Doctor, Jailor)
@@ -287,7 +375,9 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         game.death(3, "test", "Doctor", "")
 
         async def decide(turn: Turn):
-            """Pass every decision while counting the dead player's chat turns."""
+            """Bid to speak, then pass while counting the dead player's turns."""
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             return turn.schema()
 
         loop = Loop(game, decide)
@@ -306,6 +396,8 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
         async def decide(turn: Turn):
             """Contact the Doctor before the Mafia kills them that night."""
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             if turn.seat == 1:
                 if game.phase == "dusk":
                     next(tool for tool in turn.tools if tool.__name__ == "seance")(2)
@@ -325,11 +417,15 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_private_rooms_identify_the_channel_only_to_its_members(self):
         game = board(Jailor, Doctor, Mafioso, Blackmailer, Medium, Medium, Doctor)
+        for p in game.players.values():
+            p.day_chat_credits = 0
         game.prisoner = 2
         game.death(6, "test", "Medium", "")
         game[6].role.seance_target = 7
 
         async def decide(turn: Turn):
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             if turn.schema is Speech:
                 return Speech(kind="message", text="Anyone here?")
             return turn.schema()
@@ -407,7 +503,7 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         async def decide(turn: Turn):
             """Fail the jail chat while a Mafia speaker is still waiting."""
             if turn.schema is Bid:
-                return Bid()
+                return Bid(bid="MIDDLE")
             if turn.instruction.startswith("Mafia chat"):
                 mafia_speaking.set()
                 try:

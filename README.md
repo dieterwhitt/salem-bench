@@ -23,7 +23,7 @@ Mafia teammates, the Executioner's target, doused seats, or the Jailor's prisone
 
 | Turn | Instruction and tools supplied with that view |
 | --- | --- |
-| Chat bid | Room, cycle, and speaking order. Can write scratch, update their own will if alive, and use an eligible daytime ability in day chat. |
+| Chat bid | Room, cycle, speaking order or PASS, and daytime credits when applicable. Can write scratch, update their own will if alive, and use an eligible daytime ability in day chat. |
 | Chat speech | Room, cycle, public speaking permission, whisper recipients, and character limit. Send a message, whisper or pass. |
 | Nomination | Nominate another living seat or pass. |
 | Verdict | Defendant's seat. Vote guilty, innocent or abstain. |
@@ -90,9 +90,12 @@ individual winners such as a Jester. A draw has a null winning faction.
   subset that used the default action after a timeout.
 - `model_replies` includes tool follow-ups in returned agent conversations.
   Token totals sum the provider metadata on `replies_with_usage` replies.
-- `chats` and `chats_by_channel` count delivered player messages. Each whisper
-  counts once. Passes, including timeout defaults, and rejected messages have
-  separate counts.
+- `chats` and `chats_by_channel` count delivered messages, one per whisper.
+  `voluntary_pass_bids` counts players opting out at bidding,
+  `voluntary_speech_passes` counts passes after taking a speaking slot, and
+  `exhausted_chat_cycles` counts seat-cycles blocked by the credit limit.
+  `timed_out_chat_bids` and `timed_out_chat_speeches` count timeout defaults.
+  `chat_passes` includes both voluntary and timed-out speech passes.
 - `teammate_whispers` counts whispers sent within Town or within Mafia.
   `nominations_with_teammate` counts a player's valid nominations where another
   teammate chose the same target on that ballot. Nominations and verdict counts
@@ -108,7 +111,7 @@ Set `agent_turn_timeout_seconds` in `config.yaml` to set the time limit for
 each agent decision. The default is 120 seconds. The system prompt gives agents
 this limit, which covers all model calls, tool calls, and retry waits for that
 turn. If the deadline expires or the provider reports a timeout, that seat
-immediately uses its default. Bids default to `MIDDLE`, chat passes, verdicts
+immediately uses its default. Bids default to `PASS`, chat passes, verdicts
 abstain, and nominations and night actions select no target. Completed tool
 actions still count. A private notice appears in the affected seat's event history
 at the point of the timeout and follows the usual context window. For chat turns,
@@ -142,8 +145,9 @@ plain terminal output.
 
 ![Spectator log showing night chats, the dawn roster, a public whisper notice and its private text, and trial verdicts](docs/log-preview.png)
 
-A full game can make hundreds of paid model calls. In each chat cycle, every
-eligible speaker gets a bid turn and a speaking turn. Tool use can add requests.
+A full game can make hundreds of paid model calls. An eligible speaker bids
+once per cycle. Only bids of `EARLY`, `MIDDLE` or `LATE` trigger a speaking
+turn. Tool use can add requests.
 To run the rules and agent-loop tests offline, use
 `uv run python -m unittest discover -s tests`.
 
@@ -153,6 +157,16 @@ Edit `config.yaml` or select another file with `--config PATH`. The character
 limits apply separately to chat, wills and scratch space. Each phase's cycle
 count sets its number of bid-and-speak rounds. Zero skips that phase's chat.
 Nominations, verdicts and night actions still run.
+
+Each living player starts each day with `daily_chat_credits` (default 2).
+Whenever a nomination succeeds and a trial opens, each living player gains
+`additional_chat_credits_per_trial` (default 1). A balance can reach the daily
+grant plus one refill (default 3). A delivered town message or whisper costs 1.
+Public messages from the defendant are free during defense, judgement and last
+words. Passing at either step, voting and using role abilities are free.
+At zero credits the game skips the bid and speech unless the defendant can
+speak for free. A player with a daytime ability can still take a tool turn.
+Night and postgame chat use no credits.
 
 Enter provider model names under `models.town`, `models.mafia` and
 `models.neutral`. These share `MODEL_BASE_URL` and `MODEL_API_KEY` by default.
@@ -192,14 +206,14 @@ responses and tool calls, which can include hidden roles and private notes.
 
 ### Chat cycles
 
-One cycle gives each eligible speaker in a room one turn. Everyone first bids
-`EARLY`, `MIDDLE` or `LATE` at the same time. Set `chat_speech_mode` in
+Each cycle begins with simultaneous bids. Bid `PASS` to skip speaking, or
+`EARLY`, `MIDDLE` or `LATE` to take a turn. Set `chat_speech_mode` in
 `config.yaml` to choose how ties work in every room, including postgame.
 
-- `batched_by_bid` (default) lets tied speakers act together. The game delivers
-  their messages in seeded order before the next group speaks.
-- `sequential` lets tied speakers act one at a time in the same seeded order.
+- `sequential` (default) lets tied speakers act one at a time in seeded order.
   Each sees the preceding messages they can hear, including within a tie.
+- `batched_by_bid` lets tied speakers act together. The game delivers
+  their messages in seeded order before the next group speaks.
 
 In both modes, separate night rooms run concurrently. The speech
 response schema uses `message_char_limit` for public messages, private chat,
@@ -210,7 +224,7 @@ during the same turn.
 | --- | ---: | --- |
 | Day 1 opening | 1 | The living can speak publicly or whisper, then the game goes to dusk. |
 | Dawn, Day 2 onward | 0 | The game announces deaths publicly and lists survivors for spectators. |
-| Discussion | 3 | The living can speak publicly or whisper. |
+| Discussion | 2 | The living can speak publicly or whisper. |
 | Voting | 1 per attempt | Open discussion, then each living player nominates another or passes. A candidate needs more than half the living seat count in votes to go on trial. If nobody qualifies, trials end for the day. |
 | Defense | 1 | Only the defendant can address the town. Other eligible speakers can whisper or pass. |
 | Judgement | 2 | The floor reopens, including to the defendant. After chat, the other living players vote guilty, innocent or abstain. |

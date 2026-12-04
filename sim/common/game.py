@@ -112,6 +112,8 @@ class Game:
             self.stats.nights_started += 1
         else:
             self.stats.days_started += 1
+            for s in self.living:
+                self[s].day_chat_credits = self.settings.daily_chat_credits
         self.phase = phase
         period = "Night" if phase == "night" else "Day"
         self.emit(f"---------------- {period} {self.day} ----------------")

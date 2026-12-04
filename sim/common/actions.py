@@ -26,9 +26,9 @@ class Pair(Target):
 
 
 class Bid(Response):
-    """Select when to speak in this chat cycle."""
+    """Choose a speaking order, or PASS to skip the speaking turn."""
 
-    bid: Literal["EARLY", "MIDDLE", "LATE"] = "MIDDLE"
+    bid: Literal["EARLY", "MIDDLE", "LATE", "PASS"] = "PASS"
 
 
 class Speech(Response):

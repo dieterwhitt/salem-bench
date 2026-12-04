@@ -14,7 +14,7 @@ Town wins by eliminating Mafia and Neutral Killing. Mafia know their teammates
 and win by eliminating Town and Neutral Killing. Each Neutral Killing role wins
 by eliminating Town, Mafia and rival killers. Neutral Evil goals are on the cards.
 
-Day one is for discussion. From day two, a majority can nominate. Guilty votes
+No voting on day one. From day two, a majority can nominate. Guilty votes
 must outnumber innocent votes to hang. Acquittal reopens nominations, up to
 three trials a day. Night actions resolve together.
 
@@ -26,9 +26,13 @@ or Mafioso beats a Tavern Keeper, a Transporter or a Jailor out of executions,
 except that Transporter beats Mafioso. Werewolf beats Veteran. A pending Jester
 haunt can delay these outcomes.
 
-During daytime chat, everyone sees who whispered to whom. Among players, only
-the sender, the recipient and living Blackmailers can read the text. A
-revealed Mayor cannot send or receive whispers.
+Daytime messages and whispers each cost 1 credit. Passing is free. Only the
+defendant has the public floor during defense and last words. Their public
+messages are free in both phases and in judgement.
+
+Everyone sees who whispered to whom. Among players, only the sender, recipient
+and living Blackmailers see the text. A revealed Mayor cannot send or receive
+whispers.
 
 Private night chats happen at the same time. If you belong to two rooms, each
 speaking turn names the room where your message will go.

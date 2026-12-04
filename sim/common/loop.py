@@ -24,6 +24,7 @@ class Turn:
     tools: list[Callable] # closures bound to this seat
     message_char_limit: int | None = None # text cap for the model's speech tool
     on_timeout: Callable[[Response], None] | None = None # private fallback notice
+    timed_out: bool = False # the provider used the turn's default response
 
 
 @dataclass
@@ -34,7 +35,16 @@ class Room:
     speakers: list[int] # seats invited to bid and speak
     audience: set[int] | None = None # none broadcasts to the town
     aliases: dict[int, str] = field(default_factory=dict) # anonymous speakers
-    floor: int | None = None # only this seat can speak publicly during a defense
+    defendant: int | None = None # seat on trial, including during judgement
+
+    def may_speak(self, seat: int, phase: str) -> bool:
+        """Reserve the public floor for the defendant in defense and last words."""
+        return phase not in {"defense", "last_words"} or seat == self.defendant
+
+    def costs_credit(self, seat: int, kind: str) -> bool:
+        """Charge for town chat except the defendant's public messages."""
+        return self.name == "Town chat" and (
+            kind == "whisper" or seat != self.defendant)
 
 
 async def run_parallel[T](calls: Iterable[Awaitable[T]]) -> list[T]:
@@ -105,7 +115,7 @@ class Loop:
             if isinstance(default, Speech):
                 outcome = "No message was sent."
             elif isinstance(default, Bid):
-                outcome = f"Your speaking order defaulted to {default.bid}."
+                outcome = f"Your bid defaulted to {default.bid}."
             elif isinstance(default, Verdict):
                 outcome = f"Your vote defaulted to {default.vote}."
             elif isinstance(default, Target):
@@ -114,6 +124,12 @@ class Loop:
                 outcome = "The game used the default action."
             g.emit(prompt("timeout", activity=activity, outcome=outcome), {s})
 
+        if schema in (Bid, Speech) and g.phase not in {"night", "postgame"}:
+            instruction += "\n" + prompt(
+                "day_chat_credits", remaining=g[s].day_chat_credits,
+                daily=g.settings.daily_chat_credits,
+                cap=g.settings.day_chat_credit_cap,
+                refill=g.settings.additional_chat_credits_per_trial)
         return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [],
                     limit, report_timeout)
 
@@ -134,7 +150,7 @@ class Loop:
         """List legal whisper recipients for both the prompt and delivery."""
         g = self.game
         if (room.audience is not None or g.phase == "postgame"
-                or g.revealed_mayor(sender)):
+                or not g[sender].day_chat_credits or g.revealed_mayor(sender)):
             return []
         return [s for s in g.living if s != sender and not g.revealed_mayor(s)]
 
@@ -143,7 +159,6 @@ class Loop:
         g = self.game
         counts = g.stats.seats[s].counts
         if line.kind == "pass":
-            counts.chat_passes += 1
             return
         limit = g.settings.message_char_limit
         too_long = len(line.text) > limit
@@ -151,6 +166,11 @@ class Loop:
             counts.rejected_chats += 1
             reason = f"over {limit} characters" if too_long else "empty"
             g.emit(f"Message rejected: {reason}.", {s})
+            return
+        charge = room.costs_credit(s, line.kind)
+        if charge and not g[s].day_chat_credits:
+            counts.rejected_chats += 1
+            g.emit("No chat credits left.", {s})
             return
         if line.kind == "whisper":
             dest = line.recipient
@@ -163,13 +183,16 @@ class Loop:
             g.emit(f"Player {s} to Player {dest}: ", readers | {s, dest},
                    content=line.text, channel="Whisper")
             g.stats.chat(s, "Whisper", dest)
-        elif room.floor is None or s == room.floor:
+        elif room.may_speak(s, g.phase):
             g.emit("", room.audience, content=line.text, speaker=s,
                    alias=room.aliases.get(s), channel=room.name)
             g.stats.chat(s, room.name)
         else:
             # only the defendant has the public floor
             counts.rejected_chats += 1
+            return
+        if charge:
+            g[s].day_chat_credits -= 1
 
     async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
         """Collect bids together and speak in the room's configured order."""
@@ -181,10 +204,24 @@ class Loop:
         async def bid(s: int, instruction: str, round_label: str) -> str:
             """Take this seat's bid with its latest private notes and messages."""
             async with self.chat_locks[s]:
+                counts = g.stats.seats[s].counts
+                if room.costs_credit(s, "message") and not g[s].day_chat_credits:
+                    # preserve daytime abilities after the chat budget runs out
+                    counts.exhausted_chat_cycles += 1
+                    if g[s].role.day_tool(g, s) is not None:
+                        turn = self.turn(s, Response, prompt("day_tools"),
+                                         player_tools(g, s, True),
+                                         activity=f"{round_label} daytime ability")
+                        await asyncio.ensure_future(self.decide(turn))
+                    return "PASS"
                 turn = self.turn(s, Bid, instruction, player_tools(g, s, not night),
                                  activity=f"{round_label} bid")
                 # let the other available bidders take snapshots before tools run
                 reply = await asyncio.ensure_future(self.decide(turn))
+                if turn.timed_out:
+                    counts.timed_out_chat_bids += 1
+                elif reply.bid == "PASS":
+                    counts.voluntary_pass_bids += 1
                 return reply.bid
 
         async def speak(s: int) -> Speech:
@@ -192,11 +229,19 @@ class Loop:
             async with self.chat_locks[s]:
                 instruction = prompt("speech", **timing,
                                      whisper_targets=self.whisper_targets(room, s),
-                                     may_speak=room.floor in (None, s),
+                                     may_speak=room.may_speak(s, phase),
                                      message_char_limit=g.settings.message_char_limit)
                 turn = self.turn(s, Speech, instruction,
                                  activity=f"{round_label} message")
-                return await self.decide(turn)
+                line = await self.decide(turn)
+                counts = g.stats.seats[s].counts
+                if line.kind == "pass":
+                    counts.chat_passes += 1
+                    if turn.timed_out:
+                        counts.timed_out_chat_speeches += 1
+                    else:
+                        counts.voluntary_speech_passes += 1
+                return line
 
         # draw ties before waiting so reply timing cannot change the seeded order
         orders: list[list[int]] = [room.speakers.copy() for _ in range(cycles)]
@@ -222,11 +267,11 @@ class Loop:
                 for s, line in zip(speakers, lines):
                     self.deliver(room, s, line)
 
-    async def day_chat(self, phase: str, floor: int | None = None) -> None:
+    async def day_chat(self, phase: str, defendant: int | None = None) -> None:
         """Invite eligible living players to town chat."""
         g = self.game
         talkers = [s for s in g.living if not g[s].silenced]
-        await self.chat(phase, Room("Town chat", talkers, floor=floor))
+        await self.chat(phase, Room("Town chat", talkers, defendant=defendant))
 
     async def trials(self) -> None:
         """Nominate by majority, judge separately, and allow three trials."""
@@ -248,12 +293,16 @@ class Loop:
             if not eligible:
                 return
             defendant = max(eligible, key=totals.get)
+            refill = g.settings.additional_chat_credits_per_trial
+            for s in g.living:
+                g[s].day_chat_credits = min(g.settings.day_chat_credit_cap,
+                                            g[s].day_chat_credits + refill)
             g.stats.seats[defendant].counts.times_on_trial += 1
             g.emit(f"Player {defendant} is on trial.")
             if g[defendant].silenced:
                 g.emit("I am blackmailed.", speaker=defendant)
             await self.day_chat("defense", defendant)
-            await self.day_chat("judgement")
+            await self.day_chat("judgement", defendant)
             g.phase = "verdict"
             voters = [s for s in g.living if s != defendant]
             verdicts = await self.ask([self.turn(s, Verdict, prompt("verdict",

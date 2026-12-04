@@ -25,6 +25,8 @@ class StatsTests(unittest.IsolatedAsyncioTestCase):
 
         async def decide(turn: Turn):
             """Have town hang the jester, who then haunts the mafioso."""
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             if turn.schema is Speech:
                 return {
                     1: Speech(kind="whisper", recipient=2, text="Work together?"),

@@ -81,6 +81,13 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
     default when the provider times out or the turn expires.
 50. Reverted the reasoning-effort setting. The simulator enforces the same
     turn deadline and fallback for every configured model.
+51. Added PASS bids and configurable daily and trial chat credits. Stats
+    distinguish voluntary passes, timeouts and exhausted credits. The system
+    prompt now says there is no voting on day one.
+52. Made sequential speech the default while keeping simultaneous bids and
+    parallel night rooms. Aligned Python's defaults with the checked-in
+    125-character message limit and two discussion cycles. Scripted games
+    completed in both speech modes. The live smoke test lacked a model API key.
 
 ## Future LLM game reviewer
 

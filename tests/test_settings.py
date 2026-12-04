@@ -18,6 +18,12 @@ class SettingsTests(unittest.TestCase):
     def test_yaml_defaults_and_validation(self):
         self.assertEqual(Settings.load(Path("config.yaml")), Settings())
         self.assertEqual(Settings().agent_turn_timeout_seconds, 120)
+        self.assertEqual(Settings().chat_speech_mode, "sequential")
+        self.assertEqual(Settings().day_chat_credit_cap, 3)
+        for field in ("daily_chat_credits", "additional_chat_credits_per_trial"):
+            self.assertEqual(getattr(Settings(**{field: 0}), field), 0)
+            with self.assertRaises(ValidationError):
+                Settings(**{field: -1})
         with self.assertRaises(ValidationError):
             Settings(agent_turn_timeout_seconds=0)
         with self.assertRaises(ValidationError):

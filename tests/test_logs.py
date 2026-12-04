@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock, patch
 from langchain_core.exceptions import ModelAuthenticationError
 from langchain_openai import ChatOpenAI
 
-from sim.common.actions import Speech
+from sim.common.actions import Bid, Speech
 from sim.common.agent import ProviderFailure
 from sim.common.game import Event
 from sim.logs import CHANNEL_COLORS, terminal_line
@@ -78,6 +78,8 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
             """Select a prisoner each day and have everyone speak after the draw."""
             nonlocal calls
             calls += 1
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             if turn.schema is Speech and turn.instruction.startswith("Postgame"):
                 return Speech(kind="message", text="Good game.")
             for tool in turn.tools:

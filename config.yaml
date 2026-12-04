@@ -8,7 +8,9 @@ langsmith:
   endpoint_url: https://api.smith.langchain.com
   project_name: salem-sim
 
-chat_speech_mode: batched_by_bid # or sequential
+chat_speech_mode: sequential # or batched_by_bid
+daily_chat_credits: 2
+additional_chat_credits_per_trial: 1
 chat_cycles_per_phase:
   opening: 1
   discussion: 2

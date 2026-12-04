@@ -20,7 +20,7 @@ class ChatCycles(Config):
     """Bidding and speaking rounds per chat phase. Zero skips its chat."""
 
     opening: NonNegativeInt = 1
-    discussion: NonNegativeInt = 3
+    discussion: NonNegativeInt = 2
     voting: NonNegativeInt = 1
     defense: NonNegativeInt = 1
     judgement: NonNegativeInt = 2
@@ -65,14 +65,21 @@ class Settings(Config):
     """Game limits, model selections and optional tracing."""
 
     agent_turn_timeout_seconds: PositiveInt = DEFAULT_AGENT_TURN_TIMEOUT_SECONDS
-    message_char_limit: PositiveInt = 150
+    message_char_limit: PositiveInt = 125
     will_char_limit: PositiveInt = 1000
     scratch_space_char_limit: PositiveInt = 2000
     # how speakers with the same bid take their turns within each chat room
-    chat_speech_mode: Literal["batched_by_bid", "sequential"] = "batched_by_bid"
+    chat_speech_mode: Literal["batched_by_bid", "sequential"] = "sequential"
+    daily_chat_credits: NonNegativeInt = 2 # starting balance for each living seat
+    additional_chat_credits_per_trial: NonNegativeInt = 1 # refill on nomination
     chat_cycles_per_phase: ChatCycles = ChatCycles()
     models: Models = Models()
     langsmith: LangSmith = LangSmith()
+
+    @property
+    def day_chat_credit_cap(self) -> int:
+        """Allow a player to bank at most one trial refill above the daily grant."""
+        return self.daily_chat_credits + self.additional_chat_credits_per_trial
 
     @classmethod
     def load(cls, path: Path) -> "Settings":

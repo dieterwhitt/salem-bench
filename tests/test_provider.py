@@ -27,8 +27,8 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         self.game = board(Doctor, Mafioso)
         profile = Connection(base_url="https://local.test/v1", api_key="sk-test")
         self.log = io.StringIO()
-        agents = Agents({"default": profile}, self.game.stats, self.log)
-        self.loop = Loop(self.game, agents.decide)
+        self.agents = Agents({"default": profile}, self.game.stats, self.log)
+        self.loop = Loop(self.game, self.agents.decide)
         self.request = httpx.Request("POST", "https://local.test/v1/responses")
 
     def status_error(self, status: int, code: str) -> APIStatusError:
@@ -127,23 +127,37 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
                   "Next turn, skip unneeded tool calls and submit sooner.")
 
         async def decide(turn: Turn) -> Response:
-            """Time out one message and check what each seat sees next cycle."""
-            if turn.seat == 1 and turn.schema is Speech and "1/2" in turn.instruction:
-                return await self.loop.decide(turn)
+            """Time out one speech and one bid, then check the next cycle."""
+            if "1/2" in turn.instruction:
+                if turn.seat == 1 and turn.schema is Speech:
+                    return await self.agents.decide(turn)
+                if turn.seat == 2 and turn.schema is Bid:
+                    return await self.agents.decide(turn)
             if turn.seat == 1 and "2/2" in turn.instruction:
                 self.assertEqual(turn.observation.count(notice), 1)
                 self.assertLess(turn.observation.index("Discussion starts."),
                                 turn.observation.index(notice))
             if turn.seat == 2:
                 self.assertNotIn(notice, turn.observation)
+            if turn.schema is Bid:
+                return Bid(bid="MIDDLE")
             return turn.schema()
 
         game.emit("Discussion starts.")
         model = AsyncMock(side_effect=APITimeoutError(self.request))
         with patch.object(ChatOpenAI, "ainvoke", model), redirect_stderr(io.StringIO()):
             await Loop(game, decide).day_chat("discussion")
-        model.assert_awaited_once()
-        event, = [e for e in game.events if "timed out" in e.text]
+        self.assertEqual(model.await_count, 2)
+        report = game.stats.report(1, "running")
+        self.assertEqual(report["players"][2]["agent_invocations"], 3)
+        self.assertEqual(report["summary"]["timed_out_chat_bids"], 1)
+        self.assertEqual(report["summary"]["timed_out_chat_speeches"], 1)
+        self.assertEqual(report["summary"]["voluntary_pass_bids"], 0)
+        self.assertEqual(report["summary"]["voluntary_speech_passes"], 2)
+        self.assertEqual(report["summary"]["chat_passes"], 3)
+        self.assertEqual(game[1].day_chat_credits, game.settings.daily_chat_credits)
+        self.assertIn("Your bid defaulted to PASS.", game.context(2))
+        event, = [e for e in game.events if "message timed out" in e.text]
         line = f"[1 discussion] [to Player 1] {notice}"
         self.assertEqual(event.render(1), line)
         self.assertEqual(event.render(None), line)
@@ -177,7 +191,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         with (patch.object(ChatOpenAI, "ainvoke", AsyncMock(side_effect=invoke)),
               redirect_stderr(io.StringIO())):
             replies = await asyncio.wait_for(loop.ask(turns), 5)
-        self.assertEqual(replies, {1: Bid(), 2: Bid(bid="EARLY")})
+        self.assertEqual(replies, {1: Bid(bid="PASS"), 2: Bid(bid="EARLY")})
         self.assertEqual(self.game[1].scratch, "saved")
         self.assertEqual(self.game.stats.seats[1].counts.input_tokens, 3)
         self.assertEqual(self.game.stats.seats[1].counts.model_replies, 1)

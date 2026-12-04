@@ -29,6 +29,7 @@ class Player:
     framed: bool = False # persists until a sheriff or investigator checks
     doused: bool = False # marked for the arsonist's next ignition
     won: bool = False # personal victory already earned by hanging
+    day_chat_credits: int = 0 # remaining daytime messages or whispers
 
 
 def draw_roster(rng: Random, models: Models) -> dict[int, Player]:

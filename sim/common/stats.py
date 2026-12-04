@@ -21,6 +21,11 @@ class Counts:
     output_tokens: int = 0
     chats: int = 0 # delivered player messages across all channels
     chat_passes: int = 0 # speaking turns resolved as passes
+    voluntary_pass_bids: int = 0 # chose to skip the speaking turn
+    voluntary_speech_passes: int = 0 # chose silence after bidding to speak
+    timed_out_chat_bids: int = 0 # bid timed out before claiming a speaking turn
+    timed_out_chat_speeches: int = 0 # speaking turn timed out
+    exhausted_chat_cycles: int = 0 # this seat had no credit for a speaking turn
     rejected_chats: int = 0 # attempted messages the room did not deliver
     teammate_whispers: int = 0 # whispers sent to another member of the same faction
     nominations_cast: int = 0 # one per valid selection regardless of vote weight

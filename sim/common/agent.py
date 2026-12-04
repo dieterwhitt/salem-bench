@@ -245,6 +245,7 @@ class Agents:
                                                             "content": message}]},
                                              config={"recursion_limit": 12})
         except (TimeoutError, TimeoutException) as error:
+            turn.timed_out = True
             default = turn.schema()
             detail = provider_message(error, self.connections[turn.model])
             detail = detail or f"{self.timeout_seconds}s turn deadline reached"
