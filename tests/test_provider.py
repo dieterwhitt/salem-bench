@@ -123,7 +123,8 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
     async def test_chat_timeout_appears_in_order_in_the_affected_seats_history(self):
         game = self.game
         game.settings.chat_cycles_per_phase.discussion = 2
-        notice = "Town chat cycle 1/2 message timed out. No message was sent."
+        notice = ("Town chat cycle 1/2 message timed out. No message was sent. "
+                  "Next turn, skip unneeded tool calls and submit sooner.")
 
         async def decide(turn: Turn) -> Response:
             """Time out one message and check what each seat sees next cycle."""

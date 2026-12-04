@@ -112,7 +112,7 @@ class Loop:
                 outcome = "No target was selected."
             else:
                 outcome = "The game used the default action."
-            g.emit(f"{activity} timed out. {outcome}", {s})
+            g.emit(prompt("timeout", activity=activity, outcome=outcome), {s})
 
         return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [],
                     limit, report_timeout)

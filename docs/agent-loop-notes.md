@@ -63,6 +63,8 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 
 44. Removed Coven-only poison, cure and trap messages from the Ranked
     Hypnotist action schema and listed the five remaining effects on its card.
+45. Each private timeout notice now reminds the agent to skip unneeded tool
+    calls and submit sooner on its next turn.
 
 ## Future LLM game reviewer
 
