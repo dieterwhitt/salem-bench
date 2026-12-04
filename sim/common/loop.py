@@ -23,6 +23,7 @@ class Turn:
     schema: type[Response] # required structured decision
     tools: list[Callable] # closures bound to this seat
     message_char_limit: int | None = None # text cap for the model's speech tool
+    on_timeout: Callable[[Response], None] | None = None # private fallback notice
 
 
 @dataclass
@@ -93,12 +94,28 @@ class Loop:
             s: asyncio.Lock() for s in game.players}
 
     def turn(self, s: int, schema: type[Response], instruction: str,
-             tools: list[Callable] | None = None) -> Turn:
+             tools: list[Callable] | None = None, *,
+             activity: str = "Your decision") -> Turn:
         """Freeze the actor's observation before invoking any model."""
         g = self.game
         limit = g.settings.message_char_limit if schema is Speech else None
+
+        def report_timeout(default: Response) -> None:
+            """Tell only this seat which decision timed out and what took effect."""
+            if isinstance(default, Speech):
+                outcome = "No message was sent."
+            elif isinstance(default, Bid):
+                outcome = f"Your speaking order defaulted to {default.bid}."
+            elif isinstance(default, Verdict):
+                outcome = f"Your vote defaulted to {default.vote}."
+            elif isinstance(default, Target):
+                outcome = "No target was selected."
+            else:
+                outcome = "The game used the default action."
+            g.emit(f"{activity} timed out. {outcome}", {s})
+
         return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [],
-                    limit)
+                    limit, report_timeout)
 
     async def decide(self, turn: Turn) -> Response:
         """Count each attempted invocation and each validated decision."""
@@ -160,10 +177,11 @@ class Loop:
         g.phase = phase
         cycles = getattr(g.settings.chat_cycles_per_phase, phase)
 
-        async def bid(s: int, instruction: str) -> str:
+        async def bid(s: int, instruction: str, round_label: str) -> str:
             """Take this seat's bid with its latest private notes and messages."""
             async with self.chat_locks[s]:
-                turn = self.turn(s, Bid, instruction, player_tools(g, s, not night))
+                turn = self.turn(s, Bid, instruction, player_tools(g, s, not night),
+                                 activity=f"{round_label} bid")
                 # let the other available bidders take snapshots before tools run
                 reply = await asyncio.ensure_future(self.decide(turn))
                 return reply.bid
@@ -174,8 +192,10 @@ class Loop:
             g.rng.shuffle(order)
         for cycle, order in enumerate(orders, 1):
             timing = dict(room=room.name, cycle=cycle, cycles=cycles)
+            round_label = f"{room.name} cycle {cycle}/{cycles}"
             instruction = prompt("bid", **timing)
-            replies = await run_parallel(bid(s, instruction) for s in room.speakers)
+            replies = await run_parallel(bid(s, instruction, round_label)
+                                         for s in room.speakers)
             bids: dict[int, str] = dict(zip(room.speakers, replies))
             for s in sorted(order, key=lambda n: ("EARLY", "MIDDLE", "LATE")
                             .index(bids[n])):
@@ -184,7 +204,8 @@ class Loop:
                                      may_speak=room.floor in (None, s),
                                      message_char_limit=g.settings.message_char_limit)
                 async with self.chat_locks[s]:
-                    turn = self.turn(s, Speech, instruction)
+                    turn = self.turn(s, Speech, instruction,
+                                     activity=f"{round_label} message")
                     line = await self.decide(turn)
                     self.deliver(room, s, line)
 

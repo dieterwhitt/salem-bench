@@ -16,7 +16,7 @@ from openai.types.responses import ResponseError
 
 from sim.common.actions import Bid, Pair, Response, Speech, Target, Verdict
 from sim.common.agent import Agents, ProviderFailure, retry_delay
-from sim.common.loop import Loop, player_tools
+from sim.common.loop import Loop, Turn, player_tools
 from sim.common.settings import Connection
 from sim.roles import Doctor, Mafioso
 from test_night import board
@@ -116,7 +116,39 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         counts = self.game.stats.seats[1].counts
         self.assertEqual(counts.timed_out_turns, 7)
         self.assertEqual(counts.model_replies, 0)
+        self.assertEqual(self.game.context(1).count("Your decision timed out."), 7)
+        self.assertNotIn("timed out", self.game.context(2))
         self.assertNotIn("sk-test", self.log.getvalue())
+
+    async def test_chat_timeout_appears_in_order_in_the_affected_seats_history(self):
+        game = self.game
+        game.settings.chat_cycles_per_phase.discussion = 2
+        notice = "Town chat cycle 1/2 message timed out. No message was sent."
+
+        async def decide(turn: Turn) -> Response:
+            """Time out one message and check what each seat sees next cycle."""
+            if turn.seat == 1 and turn.schema is Speech and "1/2" in turn.instruction:
+                return await self.loop.decide(turn)
+            if turn.seat == 1 and "2/2" in turn.instruction:
+                self.assertEqual(turn.observation.count(notice), 1)
+                self.assertLess(turn.observation.index("Discussion starts."),
+                                turn.observation.index(notice))
+            if turn.seat == 2:
+                self.assertNotIn(notice, turn.observation)
+            return turn.schema()
+
+        game.emit("Discussion starts.")
+        model = AsyncMock(side_effect=APITimeoutError(self.request))
+        with patch.object(ChatOpenAI, "ainvoke", model), redirect_stderr(io.StringIO()):
+            await Loop(game, decide).day_chat("discussion")
+        model.assert_awaited_once()
+        event, = [e for e in game.events if "timed out" in e.text]
+        line = f"[1 discussion] [to Player 1] {notice}"
+        self.assertEqual(event.render(1), line)
+        self.assertEqual(event.render(None), line)
+        self.assertIsNone(event.render(2))
+        game.begin_period("dawn")
+        self.assertNotIn(notice, game.context(1))
 
     async def test_deadline_after_a_tool_call_only_defaults_the_slow_seat(self):
         profile = Connection(base_url="https://local.test/v1", api_key="test")

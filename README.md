@@ -85,7 +85,9 @@ this limit, which covers all model calls, tool calls, and retry waits for that
 turn. If the deadline expires or the provider reports a timeout, that seat
 immediately uses its default. Bids default to `MIDDLE`, chat passes, verdicts
 abstain, and nominations and night actions select no target. Completed tool
-actions still count. The console and spectator log record the fallback.
+actions still count. A private notice appears in the affected seat's event history
+at the point of the timeout and follows the usual context window. For chat turns,
+it names the room and cycle. Spectators can see the notice too.
 
 Other temporary provider errors get up to three retries per model request, including
 requests made after a tool runs. Completed tools run only once. Each failed
@@ -183,7 +185,7 @@ during the same turn.
 | Judgement | 2 | The floor reopens, including to the defendant. After chat, the other living players vote guilty, innocent or abstain. |
 | Last words | 1 | If guilty votes outweigh innocent votes, the defendant gets the floor once more before hanging. A tie or innocent majority acquits and voting can reopen. |
 | Dusk | 0 | One final chance to use a daytime ability, such as choosing a prisoner. |
-| Postgame | 3 | After a win or draw, every player, living or dead, can speak publicly or pass. |
+| Postgame | 2 | After a win or draw, every player, living or dead, can speak publicly or pass. |
 
 Set `chat_cycles_per_phase.postgame` to `0` to skip the discussion. Postgame
 messages label each speaker as `[alive]` or `[dead]` in every transcript and

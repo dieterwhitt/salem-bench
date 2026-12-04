@@ -254,5 +254,7 @@ class Agents:
                 f"{detail}")
             if self.stats is not None:
                 self.stats.seats[turn.seat].counts.timed_out_turns += 1
+            if turn.on_timeout is not None:
+                turn.on_timeout(default)
             return default
         return result["structured_response"]

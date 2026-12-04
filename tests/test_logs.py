@@ -109,7 +109,7 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                 self.assertRegex(transcript, r"\[1 night\] \[to Player [12]\] "
                                              "You are in jail tonight")
                 self.assertIn("Winning seats:", transcript)
-                self.assertEqual(transcript.count("[public] [Postgame chat]"), 45)
+                self.assertEqual(transcript.count("[public] [Postgame chat]"), 30)
                 report = json.loads((first / "stats.json").read_text())
                 self.assertEqual(report["status"], "completed")
                 self.assertEqual(report["seed"], 1)
@@ -138,7 +138,7 @@ class TranscriptTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(len(povs), 15)
                     for seat, pov in enumerate(povs, 1):
                         view = pov.read_text()
-                        self.assertEqual(view.count("[public] [Postgame chat]"), 45)
+                        self.assertEqual(view.count("[public] [Postgame chat]"), 30)
                         self.assertEqual(pov.name, f"player-{seat:02}.log")
                         self.assertIn(f"Player {seat} was assigned ", view)
                         self.assertEqual(view.count(" was assigned "), 1)

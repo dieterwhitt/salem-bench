@@ -35,8 +35,8 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await Loop(game, decide).run(), "Town")
         for seat in game.players:
             stats = game.stats.seats[seat]
-            self.assertEqual(stats.counts.agent_invocations, 6)
-            self.assertEqual(stats.chats_by_channel["Postgame chat"], 3)
+            self.assertEqual(stats.counts.agent_invocations, 4)
+            self.assertEqual(stats.chats_by_channel["Postgame chat"], 2)
             self.assertIn("Player 1 [alive]: Your will gave it away.",
                           game.context(seat))
         chat: list[Event] = [e for e in game.events if e.channel == "Postgame chat"]
