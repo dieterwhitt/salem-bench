@@ -10,7 +10,7 @@ from sim.common.loop import Loop, Room, Turn, player_tools
 from sim.common.roster import draw_roster
 from sim.common.settings import Settings
 from sim.roles import (Blackmailer, Doctor, Executioner, Jailor, Jester, Mafioso,
-                       Mayor, Medium)
+                       Mayor, Medium, Transporter)
 from test_night import board
 
 
@@ -126,6 +126,34 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(game[2].role.haunt, [1])
         await loop.night()
         self.assertFalse(game[1].alive)
+
+    async def test_pending_haunt_can_reverse_a_two_player_stalemate(self):
+        for defendant in (Doctor, Jester):
+            with self.subTest(defendant=defendant.name):
+                game = board(Transporter, Mafioso, defendant)
+                game.day = 2
+
+                async def decide(turn: Turn):
+                    """Hang seat three and have the Jester haunt the Transporter."""
+                    if game.phase == "nomination" and turn.seat != 3:
+                        return Target(target=3)
+                    if turn.schema is Verdict:
+                        return Verdict(vote="guilty")
+                    if game.phase == "night actions" and turn.seat == 3:
+                        return Target(target=1)
+                    return turn.schema()
+
+                result = await Loop(game, decide).run()
+                if defendant is Jester:
+                    # the haunt kills the transporter before dawn decides the game
+                    self.assertEqual(result, "Mafia")
+                    self.assertEqual(game.stats.seats[1].death.causes, ["Jester"])
+                    self.assertEqual(game.stats.winning_seats, [2, 3])
+                    self.assertEqual(game.stats.nights_started, 1)
+                else:
+                    # this pair normally awards town the win immediately
+                    self.assertEqual(result, "Town")
+                    self.assertEqual(game.stats.nights_started, 0)
 
     async def test_every_seeded_game_finishes_with_legal_actions(self):
         seen: set[str] = set()

@@ -42,6 +42,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 30. Added a streamed retry for the dictionary `reason` error. A simulated GPT-6.2 Sol endpoint returned the reported error, then delivered a typed bid on the same request with streaming enabled.
 
 31. Skipped daytime and nighttime dead chat when the roster has no Medium, saving both bid and speech calls. Tested both phases with a forged graveyard role and with the only Medium dead.
+32. Deferred automatic two-player stalemate wins until a pending Jester haunt resolves. Tested a Transporter and Mafioso endgame with and without a haunt.
 
 ## Future LLM game reviewer
 

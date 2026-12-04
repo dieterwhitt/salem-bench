@@ -317,14 +317,19 @@ class Loop:
         armed = any(g[s].role.name == "Vigilante" and g[s].role.charges
                     and not g[s].role.guilty for s in g.living)
         witch_can_kill = "Witch" in roles and armed and factions == {"Town"}
-        if len(factions) == 1 and not witch_can_kill:
-            if set(roles) == {"Vigilante", "Witch"} and len(g.living) == 2:
-                return "Witch"
+        witch_duel = len(g.living) == 2 and roles.keys() == {"Vigilante", "Witch"}
+        if len(factions) == 1 and not (witch_can_kill or witch_duel):
             return next(iter(factions))
         if not factions:
             return "Neutrals" if any(p.won or (p.alive and p.role.name == "Witch")
                                      for p in g.players.values()) else "Draw"
         if len(g.living) == 2:
+            if any(isinstance(p.role, Jester) and p.role.haunt
+                   for p in g.players.values()):
+                # the haunt can still decide which side wins tonight
+                return None
+            if witch_duel and not witch_can_kill:
+                return "Witch"
             if "Transporter" in roles and "Mafioso" in roles:
                 return "Town"
             powerless_jailor = "Jailor" in roles and not roles["Jailor"].charges

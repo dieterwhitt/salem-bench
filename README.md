@@ -194,9 +194,10 @@ After the rooms finish, eligible players choose night actions privately and
 simultaneously. The game resolves them in role order and advances to dawn.
 
 The graveyard shows the role announced at death, which a Janitor can hide or a
-Forger can replace. Scratch space stays private after death. The engine resolves
-ranked two-player stalemates. Two deathless day/night cycles can produce a draw
-from day seven onward.
+Forger can replace. Scratch space stays private after death. If a Jester hanging
+leaves two opponents in a stalemate, the game resolves the haunt and other night
+actions before deciding the winner. Two deathless day/night cycles can produce
+a draw from day seven onward.
 
 See the [project spec](docs/salem-sim.md) and
 [numbered implementation notes](docs/agent-loop-notes.md).
