@@ -1,6 +1,7 @@
 # dieter whittngham
 # 12/03/2026
 import io
+import json
 import unittest
 from contextlib import redirect_stderr
 from unittest.mock import AsyncMock, patch
@@ -12,7 +13,7 @@ from openai import APIStatusError, APITimeoutError
 from openai.types.responses import ResponseError
 
 from sim.common.actions import Bid
-from sim.common.agent import Agents, ProviderFailure
+from sim.common.agent import Agents, ProviderFailure, retry_delay
 from sim.common.loop import Loop
 from sim.common.settings import Connection
 from sim.roles import Doctor, Mafioso
@@ -100,3 +101,72 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("server_error: Worker restarting", stderr.getvalue())
         self.assertEqual(len(stderr.getvalue().splitlines()), 1)
         wait.assert_awaited_once()
+
+    async def test_gateway_reason_error_retries_with_a_streamed_tool_call(self):
+        requests: list[dict] = []
+        call: dict[str, str] = {
+            "type": "function_call", "call_id": "c1", "id": "fc1", "name": "Bid",
+            "arguments": '{"bid":"LATE"}', "status": "completed",
+        }
+        detail = "OpenAIException = 'dict' object has no attribute 'reason'"
+
+        def gateway(request: httpx.Request) -> httpx.Response:
+            """Reject buffered replies and serve a structured bid over SSE."""
+            self.assertEqual(request.url.path, "/v1/responses")
+            body: dict = json.loads(request.content)
+            requests.append(body)
+            if not body.get("stream"):
+                return httpx.Response(500, json={"error": {"message": detail}})
+            result: dict = {"object": "response", "id": "resp_1", "created_at": 1,
+                            "model": model, "status": "completed", "output": [call]}
+            events: list[dict] = [
+                {"type": "response.output_item.added", "output_index": 0,
+                 "item": call},
+                {"type": "response.completed", "response": result},
+            ]
+            data = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+            return httpx.Response(200, text=data,
+                                  headers={"Content-Type": "text/event-stream"})
+
+        model = "gpt-6.2-sol"
+        self.game[1].model = model
+        profile = Connection(base_url="https://local.test/v1", api_key="sk-test")
+        transport = httpx.MockTransport(gateway)
+        async with httpx.AsyncClient(transport=transport) as client:
+            with patch("sim.common.agent.ChatOpenAI", side_effect=lambda **kwargs:
+                       ChatOpenAI(**kwargs, http_async_client=client)):
+                agents = Agents({model: profile}, self.game.stats, self.log)
+            loop = Loop(self.game, agents.decide)
+            with (patch("sim.common.agent.sleep", AsyncMock()) as wait,
+                  redirect_stderr(io.StringIO())):
+                reply = await loop.decide(loop.turn(1, Bid, "Choose a bid"))
+        self.assertEqual(reply, Bid(bid="LATE"))
+        self.assertEqual([r.pop("stream", False) for r in requests], [False, True])
+        self.assertEqual(requests[0], requests[1])
+        self.assertIn("streamed retry", self.log.getvalue())
+        wait.assert_awaited_once()
+
+    async def test_only_the_local_missing_reason_error_retries(self):
+        def decode(*args, **kwargs):
+            """Trigger real attribute errors on buffered and streamed requests."""
+            getattr({}, "other" if kwargs.get("stream") else "reason")
+
+        model = AsyncMock(side_effect=decode)
+        with (patch.object(ChatOpenAI, "ainvoke", model),
+              patch("sim.common.agent.sleep", AsyncMock()) as wait,
+              redirect_stderr(io.StringIO()),
+              self.assertRaisesRegex(AttributeError, "attribute 'other'")):
+            await self.loop.decide(self.loop.turn(1, Bid, "Choose a bid"))
+        self.assertEqual(model.await_count, 2)
+        self.assertIn("streamed retry", self.log.getvalue())
+        wait.assert_awaited_once()
+
+    def test_stream_retry_respects_provider_instructions_and_credentials(self):
+        error = self.status_error(400, "bad_request")
+        self.assertIsNone(retry_delay(error, 1))
+        self.assertEqual(retry_delay(error, 1, stream_retry=True), 2)
+        error.response.headers["x-should-retry"] = "false"
+        self.assertIsNone(retry_delay(error, 1, stream_retry=True))
+        for status, code in [(401, "invalid_api_key"), (429, "insufficient_quota")]:
+            error = self.status_error(status, code)
+            self.assertIsNone(retry_delay(error, 1, stream_retry=True))

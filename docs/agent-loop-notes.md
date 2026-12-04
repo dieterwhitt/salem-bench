@@ -39,6 +39,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 27. Added three retries for temporary model failures and redacted error messages in stderr and the spectator log. All 34 offline tests passed. A local endpoint verified recovery after a tool call and an incomplete game after retry exhaustion.
 28. Replaced the player CLI flag with a post-draw menu listing each seat and role. Enter or EOF selects spectator. Verified player and spectator streams against saved logs and checked the menu in an interactive terminal.
 29. Shortened every agent turn to the current day/night cycle and the preceding night's visible chat and action results. Tested the cutoff at dawn and through verdicts and night actions.
+30. Added a streamed retry for the dictionary `reason` error. A simulated GPT-6.2 Sol endpoint returned the reported error, then delivered a typed bid on the same request with streaming enabled.
 
 ## Future LLM game reviewer
 

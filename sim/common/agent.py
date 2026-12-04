@@ -1,5 +1,6 @@
 # dieter whittngham
 # 12/03/2026
+import re
 import sys
 from asyncio import sleep
 from collections.abc import Iterator
@@ -26,6 +27,8 @@ from sim.common.settings import Connection, LangSmith, required_secret, secret_v
 from sim.common.stats import GameStats
 
 MODEL_REQUEST_ATTEMPTS = 4 # the initial request plus three retries
+MISSING_DICT_REASON = re.compile(
+    r"""\bdict['"]? object has no attribute ['"]reason['"]""")
 
 
 class ProviderFailure(RuntimeError):
@@ -35,18 +38,24 @@ class ProviderFailure(RuntimeError):
 def response_failure(error: ValueError) -> ModelError | None:
     """Recognize a provider error returned inside a successful HTTP response."""
     body = error.args[0] if error.args else None
+    if isinstance(body, str) and MISSING_DICT_REASON.search(body):
+        return ModelAPIError(body)
     if isinstance(body, ResponseError):
         body = body.model_dump()
     if not isinstance(body, dict) or not isinstance(body.get("message"), str):
         return None
     code = body.get("code") or body.get("type")
     message = f"{code}: {body['message']}" if code else body["message"]
+    if not code and MISSING_DICT_REASON.search(message):
+        return ModelAPIError(message)
     if code in ("server_error", "rate_limit_exceeded", "vector_store_timeout"):
         return ModelAPIError(message)
     return ModelError(message)
 
 
-def retry_delay(error: Exception, attempt: int) -> float | None:
+def retry_delay(
+    error: Exception, attempt: int, *, stream_retry: bool = False
+) -> float | None:
     """Return the wait for a temporary failure, or stop on a permanent error."""
     if isinstance(error, APIStatusError):
         headers = error.response.headers
@@ -56,6 +65,7 @@ def retry_delay(error: Exception, attempt: int) -> float | None:
             # repeating a request cannot restore an exhausted balance
             return None
         if (error.status_code not in {408, 409, 429} and error.status_code < 500
+                and not (stream_retry and error.status_code in {400, 422})
                 and retry_hint != "true"):
             return None
         if value := headers.get("retry-after-ms") or headers.get("retry-after"):
@@ -143,17 +153,30 @@ class Agents:
             for attempt in range(1, MODEL_REQUEST_ATTEMPTS + 1):
                 try:
                     return await handler(request)
-                except (OpenAIError, ModelError, ValueError) as error:
-                    if not isinstance(error, (OpenAIError, ModelError)):
+                except (OpenAIError, ModelError, ValueError,
+                        AttributeError) as error:
+                    if isinstance(error, AttributeError):
+                        if (error.name != "reason"
+                                or not isinstance(error.obj, dict)):
+                            raise
+                        error = ModelAPIError(str(error))
+                    elif not isinstance(error, (OpenAIError, ModelError)):
                         # langchain wraps in-band provider errors in a value error
                         if (failure := response_failure(error)) is None:
                             raise
                         error = failure
-                    delay = (retry_delay(error, attempt)
+                    message = provider_message(error, self.connections[turn.model])
+                    # a streamed reply bypasses the gateway's buffered decoder
+                    stream_retry = (MISSING_DICT_REASON.search(message) is not None
+                                    and not request.model_settings.get("stream"))
+                    delay = (retry_delay(error, attempt, stream_retry=stream_retry)
                              if attempt < MODEL_REQUEST_ATTEMPTS else None)
                     action = ("stopping" if delay is None
                               else f"retry in {delay:.1f}s")
-                    message = provider_message(error, self.connections[turn.model])
+                    if stream_retry and delay is not None:
+                        request = request.override(model_settings={
+                            **request.model_settings, "stream": True})
+                        action = f"streamed {action}"
                     line = (f"[provider] Player {turn.seat} ({turn.model}), "
                             f"attempt {attempt}/{MODEL_REQUEST_ATTEMPTS}, "
                             f"{action}: {message}")

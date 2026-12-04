@@ -83,6 +83,9 @@ attempt writes the seat, model, attempt number and provider message to stderr
 and, during a full game, to `spectator.log`. Retries use backoff and honor
 provider retry delays up to two minutes. Invalid credentials, exhausted quota
 and provider instructions to stop cause an immediate failure.
+If a provider reports that a dictionary has no `reason` attribute while
+decoding a reply, the next eligible attempt requests a streamed response
+from the same endpoint. It counts toward the same retry limit.
 
 Chat lines have colored channel labels. In official notices, **guilty** and
 deaths appear red, **innocent** and acquittals green, and **abstain** and the
