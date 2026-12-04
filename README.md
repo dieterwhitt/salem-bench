@@ -156,7 +156,10 @@ responses and tool calls, which can include hidden roles and private notes.
 One cycle gives each eligible speaker in a room one turn. Everyone first bids
 `EARLY`, `MIDDLE` or `LATE` at the same time. The game shuffles ties, then asks
 each speaker in order to send one message, whisper where allowed, or pass.
-Later speakers can see earlier messages they were allowed to hear.
+Later speakers can see earlier messages they were allowed to hear. The speech
+response schema uses `message_char_limit` for public messages, private chat,
+and whispers. An overlong response gives the agent a chance to shorten it
+during the same turn.
 
 | Phase | Default cycles | Who gets to speak or act |
 | --- | ---: | --- |

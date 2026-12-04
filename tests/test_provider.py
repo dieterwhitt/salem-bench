@@ -12,7 +12,7 @@ from langchain_openai import ChatOpenAI
 from openai import APIStatusError, APITimeoutError
 from openai.types.responses import ResponseError
 
-from sim.common.actions import Bid
+from sim.common.actions import Bid, Speech
 from sim.common.agent import Agents, ProviderFailure, retry_delay
 from sim.common.loop import Loop
 from sim.common.settings import Connection
@@ -38,6 +38,27 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         response = httpx.Response(status, request=self.request,
                                   headers={"Retry-After": "2"})
         return APIStatusError("SDK summary", response=response, body=body)
+
+    async def test_overlong_speech_is_revised_in_the_same_turn(self):
+        self.game.settings.message_char_limit = 5
+        turn = self.loop.turn(1, Speech, "Whisper to Player 2.")
+
+        def whisper(text: str) -> AIMessage:
+            """Return a model response that requests the speech tool."""
+            return AIMessage(content="", tool_calls=[{
+                "id": "speech", "name": "Speech",
+                "args": {"kind": "whisper", "recipient": 2, "text": text}}])
+
+        model = AsyncMock(side_effect=[whisper("abcdef"), whisper("abcd🙂")])
+        with patch.object(ChatOpenAI, "ainvoke", model):
+            reply = await self.loop.decide(turn)
+        self.assertEqual(reply.text, "abcd🙂")
+        self.assertEqual(model.await_count, 2)
+        tool = model.await_args_list[0].kwargs["tools"][0]["function"]
+        self.assertEqual(tool["parameters"]["properties"]["text"]["maxLength"], 5)
+        feedback = model.await_args_list[1].args[0][-1]
+        self.assertIn("at most 5 characters", feedback.content)
+        self.assertEqual(self.game.stats.seats[1].counts.turns, 1)
 
     async def test_request_retries_preserve_completed_tools(self):
         def append_note() -> str:

@@ -20,7 +20,7 @@ from langsmith import Client, tracing_context
 from openai import APIConnectionError, APIStatusError, OpenAIError
 from openai.types.responses import ResponseError
 
-from sim.common.actions import Response
+from sim.common.actions import Response, speech_schema
 from sim.common.loop import Turn
 from sim.common.prompts import system_prompt
 from sim.common.settings import Connection, LangSmith, required_secret, secret_values
@@ -187,10 +187,12 @@ class Agents:
                         raise ProviderFailure(line) from None
                     await sleep(delay)
 
+        schema = (speech_schema(turn.message_char_limit)
+                  if turn.message_char_limit is not None else turn.schema)
         agent = create_agent(self.models[turn.model], tools=turn.tools,
                              system_prompt=system_prompt(),
                              middleware=[retry_request],
-                             response_format=ToolStrategy(turn.schema))
+                             response_format=ToolStrategy(schema))
         message = turn.observation + "\n\n" + turn.instruction
         result = await agent.ainvoke({"messages": [{"role": "user",
                                                     "content": message}]},

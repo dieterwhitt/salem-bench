@@ -47,6 +47,7 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 34. Set the default chat cycles to one per nomination attempt, one for defense, and two for judgement in both YAML and the built-in settings.
 35. Added three configurable public postgame chat cycles after the result. Every seat, including dead and silenced players, can discuss the game. Messages appear in all transcripts and count under Postgame chat.
 36. Labeled postgame speakers as alive or dead in player views and spectator logs.
+37. Added the configured character limit to the speech tool schema so agents can revise overlong messages and whispers before delivery. Split the delivery notices for empty and overlong text and tested a retry with a custom limit.
 
 ## Future LLM game reviewer
 

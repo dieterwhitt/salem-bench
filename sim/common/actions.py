@@ -1,8 +1,9 @@
 # dieter whittngham
 # 12/03/2026
+from functools import cache
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
 class Response(BaseModel):
@@ -36,6 +37,13 @@ class Speech(Response):
     kind: Literal["message", "whisper", "pass"] = "pass"
     text: str = ""
     recipient: Seat | None = None
+
+
+@cache
+def speech_schema(message_char_limit: int) -> type[Speech]:
+    """Build the model's speech tool with this game's character limit."""
+    return create_model("Speech", __base__=Speech, __doc__=Speech.__doc__,
+                        text=(str, Field(default="", max_length=message_char_limit)))
 
 
 class Verdict(Response):

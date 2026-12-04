@@ -22,6 +22,7 @@ class Turn:
     instruction: str
     schema: type[Response] # required structured decision
     tools: list[Callable] # closures bound to this seat
+    message_char_limit: int | None = None # text cap for the model's speech tool
 
 
 @dataclass
@@ -95,7 +96,9 @@ class Loop:
              tools: list[Callable] | None = None) -> Turn:
         """Freeze the actor's observation before invoking any model."""
         g = self.game
-        return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [])
+        limit = g.settings.message_char_limit if schema is Speech else None
+        return Turn(s, g[s].model, g.context(s), instruction, schema, tools or [],
+                    limit)
 
     async def decide(self, turn: Turn) -> Response:
         """Count each attempted invocation and each validated decision."""
@@ -125,9 +128,12 @@ class Loop:
         if line.kind == "pass":
             counts.chat_passes += 1
             return
-        if not line.text.strip() or len(line.text) > g.settings.message_char_limit:
+        limit = g.settings.message_char_limit
+        too_long = len(line.text) > limit
+        if too_long or not line.text.strip():
             counts.rejected_chats += 1
-            g.emit("Message rejected: empty or above message_char_limit.", {s})
+            reason = f"over {limit} characters" if too_long else "empty"
+            g.emit(f"Message rejected: {reason}.", {s})
             return
         if line.kind == "whisper":
             dest = line.recipient
