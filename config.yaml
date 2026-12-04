@@ -1,5 +1,5 @@
 agent_turn_timeout_seconds: 120
-message_char_limit: 150
+message_char_limit: 125
 will_char_limit: 1000
 scratch_space_char_limit: 2000
 
@@ -11,7 +11,7 @@ langsmith:
 chat_speech_mode: batched_by_bid # or sequential
 chat_cycles_per_phase:
   opening: 1
-  discussion: 3
+  discussion: 2
   voting: 1
   defense: 1
   judgement: 2
