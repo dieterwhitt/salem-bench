@@ -1,5 +1,5 @@
 # Mayor
 
-Your alignment is Town Support. Eliminate the Mafia and neutral killers.
+Town Support
 
 Reveal once by day for three votes. Revealing disables whispers and healing.

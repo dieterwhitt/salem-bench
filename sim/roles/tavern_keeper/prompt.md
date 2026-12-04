@@ -1,5 +1,5 @@
 # Tavern Keeper
 
-Your alignment is Town Support. Eliminate the Mafia and neutral killers.
+Town Support
 
 Block one player's night ability. You are immune to roleblocks.

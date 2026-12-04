@@ -1,7 +1,8 @@
 # Jailor
 
-Your alignment is Town Killing. Eliminate the Mafia and neutral killers.
+Town Killing
 
 Choose a prisoner by day. Speak anonymously at night and optionally execute. You
-have three executions, starting on night two. Executing a Town member costs all
-remaining executions.
+have three executions, starting on night two. Executing Town costs all remaining
+executions. A spared Serial Killer attacks you unless cautious. A spared
+Werewolf attacks you on a full moon.

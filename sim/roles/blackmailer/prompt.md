@@ -1,5 +1,6 @@
 # Blackmailer
 
-Your alignment is Mafia Support. Eliminate the Town and rival killers.
+Mafia Support
 
-Read daytime whispers and silence one player for the following day.
+Read daytime whispers and silence one player for the following day. They can
+still nominate and vote. If put on trial, they automatically say “I am blackmailed.”

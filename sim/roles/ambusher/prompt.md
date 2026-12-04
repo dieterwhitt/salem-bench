@@ -1,5 +1,5 @@
 # Ambusher
 
-Your alignment is Mafia Killing. Eliminate the Town and rival killers.
+Mafia Killing
 
 Attack one non-Mafia visitor to a house. The other visitors can identify you.

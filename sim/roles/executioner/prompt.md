@@ -1,7 +1,8 @@
 # Executioner
 
-Your alignment is Neutral Evil. Get your assigned target hanged while you live.
+Neutral Evil
 
-Get your assigned Town target hanged while alive. A night death makes you a
-Jester. You have basic defense. If you achieve your goal, a later death
-preserves your win.
+Get your assigned target hanged while you live.
+Your target is Town and cannot be the Mayor or Jailor. If your target dies at
+night before you win, you become a Jester. You have basic defense. Once you win,
+a later death preserves it.

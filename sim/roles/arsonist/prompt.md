@@ -1,8 +1,8 @@
 # Arsonist
 
-Your alignment is Neutral Killing. Eliminate the Town, Mafia and other killers.
-You have basic defense.
+Neutral Killing
 
-Douse a player or ignite by selecting yourself. Visitors are doused
-automatically. Ignition deals an unstoppable attack to every doused player. If
-you stay home without igniting, you clean gasoline from yourself.
+You have basic defense.
+Douse a player or select yourself to ignite. Visitors are doused even if you
+are roleblocked. Ignition hits all doused players, including that night's
+visitors, with an unstoppable attack. Passing cleans gasoline from yourself.

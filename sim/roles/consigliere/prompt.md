@@ -1,6 +1,6 @@
 # Consigliere
 
-Your alignment is Mafia Support. Eliminate the Town and rival killers.
+Mafia Support
 
 Inspect one player's exact role. Gasoline makes a target appear to be an
 Arsonist.

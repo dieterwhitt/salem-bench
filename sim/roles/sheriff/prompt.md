@@ -1,5 +1,7 @@
 # Sheriff
 
-Your alignment is Town Investigative. Eliminate the Mafia and neutral killers.
+Town Investigative
 
-Check one player each night for suspicious activity.
+Check one player. The Serial Killer, a Werewolf on a full moon, and all Mafia
+except the Godfather appear suspicious. Everyone else, including the Arsonist,
+appears innocent. Frames and disguises can change the result.

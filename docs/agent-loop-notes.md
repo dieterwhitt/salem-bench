@@ -56,6 +56,10 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 42. Compared the shared cards with the engine. Missing public rules include
     Sheriff detection, Investigator result groups, Disguiser effects on visit
     reports, role uniqueness, jail retaliation, and two-player endgames.
+43. Added those public mechanics to the shared rules and role cards, along
+    with trial limits, blackmailed voting and Mafia promotions. Stated faction
+    goals once and checked the Investigator card against every reachable result
+    group. The shared prompt grew by 143 tokens using the o200k_base estimate.
 
 ## Future LLM game reviewer
 

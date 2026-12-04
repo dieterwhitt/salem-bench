@@ -51,7 +51,18 @@ class RosterTests(unittest.TestCase):
             card = (ROLE_DIR / module / "prompt.md").read_text().strip()
             heading, body = card.split("\n", 1)
             self.assertEqual(heading, f"# {role.name}")
+            self.assertEqual(body.strip().splitlines()[0], role.alignment)
             view = game.context(seat)
             self.assertIn(f"Your Role: {role.name}\n\n## Your view of the board", view)
             self.assertNotIn(body.strip(), view)
             self.assertEqual(system_prompt().count(card), 1)
+
+    def test_investigator_card_lists_the_ranked_result_groups(self):
+        from sim.common.prompts import role_card
+        from sim.roles.investigator import RESULTS, Investigator
+
+        ranked: set[str] = {role.name for role in RANKED_ROLES}
+        groups: list[str] = [", ".join(group) for group in RESULTS
+                             if ranked.intersection(group)]
+        card = role_card(Investigator)
+        self.assertEqual(card.split("\n\n")[-1].splitlines(), groups)
