@@ -164,7 +164,6 @@ class Agents:
         self.timeout_seconds = agent_turn_timeout_seconds # shared by all turn steps
         self.models = { # shared clients, with a new conversation for each turn
             name: ChatOpenAI(model=name,
-                             reasoning_effort=profile.reasoning_effort,
                              base_url=profile.base_url.get_secret_value(),
                              api_key=profile.api_key, timeout=self.timeout_seconds,
                              max_retries=0)

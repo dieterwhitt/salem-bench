@@ -246,8 +246,7 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
 
         model = "gpt-6.2-sol"
         self.game[1].model = model
-        profile = Connection(base_url="https://local.test/v1", api_key="sk-test",
-                             reasoning_effort="low")
+        profile = Connection(base_url="https://local.test/v1", api_key="sk-test")
         transport = httpx.MockTransport(gateway)
         async with httpx.AsyncClient(transport=transport) as client:
             with patch("sim.common.agent.ChatOpenAI", side_effect=lambda **kwargs:
@@ -260,7 +259,6 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply, Bid(bid="LATE"))
         self.assertEqual([r.pop("stream", False) for r in requests], [False, True])
         self.assertEqual(requests[0], requests[1])
-        self.assertEqual(requests[0]["reasoning"]["effort"], "low")
         self.assertIn("streamed retry", self.log.getvalue())
         wait.assert_awaited_once()
 

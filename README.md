@@ -114,12 +114,6 @@ actions still count. A private notice appears in the affected seat's event histo
 at the point of the timeout and follows the usual context window. For chat turns,
 it names the room and cycle. Spectators can see the notice too.
 
-`models.reasoning_effort_by_model` requests a reasoning level on each model
-call. The supplied configuration requests `low` for `gpt-6.2-sol`. Lower
-effort can trade decision quality for speed. A model still has to finish its
-structured decision before the deadline. Set a model's entry to `null` to use
-the provider default. Accepted effort levels depend on the model and endpoint.
-
 Other temporary provider errors get up to three retries per model request, including
 requests made after a tool runs. Completed tools run only once. Each failed
 attempt writes the seat, model, attempt number and provider message to stderr

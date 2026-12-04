@@ -68,8 +68,7 @@ class SettingsTests(unittest.TestCase):
             config = Path(directory, "config.yaml")
             config.write_text("models:\n  town: a\n  mafia: b\n  neutral: a\n"
                               "  override: {role: Jailor, model: c}\n"
-                              "  credential_env_prefixes: {c: MODEL_ALT}\n"
-                              "  reasoning_effort_by_model: {c: low, b: null}\n")
+                              "  credential_env_prefixes: {c: MODEL_ALT}\n")
             models = Settings.load(config).models
             with self.assertRaisesRegex(ValueError, "MODEL_ALT_API_KEY"):
                 load_connections(models, env)
@@ -81,9 +80,6 @@ class SettingsTests(unittest.TestCase):
                              "http://localhost/v1")
             self.assertNotIn("test-key", repr(found))
             agents = Agents(found)
-            self.assertEqual(agents.models["c"].reasoning_effort, "low")
-            for name in ("a", "b"):
-                self.assertIsNone(agents.models[name].reasoning_effort)
             self.assertEqual({name: client.model_name
                               for name, client in agents.models.items()},
                              {"a": "a", "b": "b", "c": "c"})

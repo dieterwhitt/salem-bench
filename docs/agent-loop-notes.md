@@ -79,6 +79,8 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 49. Added per-model reasoning effort and configured Sol to request low effort.
     The existing deadline still applies across the entire turn, with a legal
     default when the provider times out or the turn expires.
+50. Reverted the reasoning-effort setting. The simulator enforces the same
+    turn deadline and fallback for every configured model.
 
 ## Future LLM game reviewer
 
