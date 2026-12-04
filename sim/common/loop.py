@@ -84,6 +84,9 @@ class Loop:
     def __init__(self, game: Game, decide: Callable[[Turn], Awaitable[Response]]):
         self.game = game
         self._decide = decide # live or scripted agent entry point
+        # dead chat runs only in games that drew a medium
+        self.has_medium = any(isinstance(p.role, Medium)
+                              for p in game.players.values())
         # a player in overlapping rooms takes one chat turn at a time
         self.chat_locks: dict[int, asyncio.Lock] = {
             s: asyncio.Lock() for s in game.players}
@@ -184,7 +187,7 @@ class Loop:
         talkers = [s for s in g.living if not g[s].silenced]
         await self.chat(phase, Room("Town chat", talkers, floor=floor))
         dead = [s for s in g.players if not g[s].alive]
-        if dead:
+        if dead and self.has_medium:
             await self.chat(phase, Room("Dead chat", dead, set(dead)))
 
     async def trials(self) -> None:
@@ -259,7 +262,7 @@ class Loop:
             rooms.append(Room("Mafia chat", mafia, set(mafia)))
         dead = [s for s in g.players if not g[s].alive]
         mediums = [s for s in free if isinstance(g[s].role, Medium)]
-        if dead:
+        if dead and self.has_medium:
             members = dead + mediums
             rooms.append(Room("Dead chat", members, set(members),
                               {s: "Medium" for s in mediums}))

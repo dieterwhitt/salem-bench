@@ -41,6 +41,8 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
 29. Shortened every agent turn to the current day/night cycle and the preceding night's visible chat and action results. Tested the cutoff at dawn and through verdicts and night actions.
 30. Added a streamed retry for the dictionary `reason` error. A simulated GPT-6.2 Sol endpoint returned the reported error, then delivered a typed bid on the same request with streaming enabled.
 
+31. Skipped daytime and nighttime dead chat when the roster has no Medium, saving both bid and speech calls. Tested both phases with a forged graveyard role and with the only Medium dead.
+
 ## Future LLM game reviewer
 
 Use the saved transcripts to identify who claimed which role and when. For

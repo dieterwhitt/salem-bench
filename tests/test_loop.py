@@ -175,6 +175,26 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("publish", game.context(2))
         self.assertNotIn("write_will", [t.__name__ for t in player_tools(game, 1, True)])
 
+    async def test_dead_chat_only_runs_in_games_with_a_medium(self):
+        for role in (Doctor, Medium):
+            with self.subTest(role=role.name):
+                game = board(Jailor, Mafioso, role)
+                # use a forged graveyard role to check the actual roster
+                game.death(3, "test", "Doctor" if role is Medium else "Medium", "")
+                phases: set[str] = set()
+
+                async def decide(turn: Turn):
+                    if turn.seat == 3:
+                        self.assertTrue(turn.instruction.startswith("Dead chat"))
+                        phases.add(game.phase)
+                    return turn.schema()
+
+                loop = Loop(game, decide)
+                await loop.day_chat("discussion")
+                await loop.night()
+                expected = {"discussion", "night"} if role is Medium else set()
+                self.assertEqual(phases, expected)
+
     async def test_private_rooms_identify_the_channel_only_to_its_members(self):
         game = board(Jailor, Doctor, Mafioso, Blackmailer, Medium, Medium, Doctor)
         game.prisoner = 2
