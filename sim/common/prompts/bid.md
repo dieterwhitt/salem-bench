@@ -1,4 +1,4 @@
 {room}, chat cycle {cycle}/{cycles}.
 
-Bid EARLY, MIDDLE or LATE for your turn to speak. Ties are decided randomly.
-You may use your available tools before submitting the bid.
+Bid EARLY, MIDDLE or LATE. Tied speakers act together. Later groups see
+earlier messages they can hear. You may use tools before bidding.

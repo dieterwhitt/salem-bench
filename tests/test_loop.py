@@ -135,6 +135,35 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("Player 2 (Mafioso)" in e.render(None)
                             for e in game.events))
 
+    async def test_tied_speakers_finish_together_before_the_next_bid_group(self):
+        game = board(Doctor, Mafioso, Mayor, Blackmailer)
+        started = asyncio.Event()
+        answered = asyncio.Event()
+
+        async def decide(turn: Turn):
+            """Finish the two early replies in reverse of their seeded order."""
+            s = turn.seat
+            if turn.schema is Bid:
+                return Bid(bid={1: "EARLY", 2: "EARLY", 3: "MIDDLE", 4: "LATE"}[s])
+            if s in (1, 2):
+                self.assertNotIn("First claim.", turn.observation)
+                self.assertNotIn("Second claim.", turn.observation)
+                if s == 1:
+                    started.set()
+                    await answered.wait()
+                    return Speech(kind="message", text="First claim.")
+                await started.wait()
+                answered.set()
+                return Speech(kind="message", text="Second claim.")
+            self.assertLess(turn.observation.index("First claim."),
+                            turn.observation.index("Second claim."))
+            if s == 3:
+                return Speech(kind="message", text="I heard both.")
+            self.assertIn("I heard both.", turn.observation)
+            return Speech()
+
+        await asyncio.wait_for(Loop(game, decide).day_chat("opening"), 2)
+
     async def test_weighted_trial_and_jester_haunt(self):
         game = board(Mayor, Jester, Mafioso, Doctor, Jailor)
         game[1].role.revealed = True

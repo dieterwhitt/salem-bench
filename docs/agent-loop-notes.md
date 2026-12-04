@@ -65,6 +65,10 @@ Use the 15 slots in [the project spec](salem-sim.md) and the classic Town of Sal
     Hypnotist action schema and listed the five remaining effects on its card.
 45. Each private timeout notice now reminds the agent to skip unneeded tool
     calls and submit sooner on its next turn.
+46. Parallelized speech within each bid group. Tied players choose before
+    their messages are published in seeded order. Later groups see all earlier
+    messages they can hear, including whispers. Chat history and cycle counts
+    follow the existing settings.
 
 ## Future LLM game reviewer
 

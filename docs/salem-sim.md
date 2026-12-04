@@ -79,12 +79,11 @@ the current chat and event log of that day/night cycle up to that point. This
 includes events/messages that only that player can see, such as whispers. It also
 includes the current chat cycle and the total cycles for the phase. (ex. chat cycle 1/5)
 
-Then, each agent response with a bid of either EARLY, MIDDLE, or LATE. Ties are
-randommly resolved, then agents are invoked one at a time in order from earliest
-to latest. Agents have the option to write a message, whisper to another player, or
-pass (no message). Messages and whispers have a character limit, which will be a game
-setting, default 150. Each agent's chat message is included in the chat that the
-next agent sees.
+Agents bid EARLY, MIDDLE, or LATE. The groups speak in that order. Within each
+group, agents simultaneously choose a message, whisper, or pass. Once the group
+finishes, the game delivers its messages in seeded order. Later groups see the
+messages they are allowed to hear. Messages and whispers have a configurable
+character limit, default 150.
 
 Once all chat cycles have completed, the phase ends. Chat phases are for chatting
 only, and other decisions like voting will require their own phase (ex. after chat),

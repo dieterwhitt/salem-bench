@@ -172,7 +172,7 @@ class Loop:
             counts.rejected_chats += 1
 
     async def chat(self, phase: str, room: Room, *, night: bool = False) -> None:
-        """Bid from one shared instant, then speak with freshly updated views."""
+        """Collect bids together, then publish one simultaneous bid group at a time."""
         g = self.game
         g.phase = phase
         cycles = getattr(g.settings.chat_cycles_per_phase, phase)
@@ -186,27 +186,34 @@ class Loop:
                 reply = await asyncio.ensure_future(self.decide(turn))
                 return reply.bid
 
+        async def speak(s: int) -> Speech:
+            """Take a speech turn when this seat is free across its rooms."""
+            async with self.chat_locks[s]:
+                instruction = prompt("speech", **timing,
+                                     whisper_targets=self.whisper_targets(room, s),
+                                     may_speak=room.floor in (None, s),
+                                     message_char_limit=g.settings.message_char_limit)
+                turn = self.turn(s, Speech, instruction,
+                                 activity=f"{round_label} message")
+                return await self.decide(turn)
+
         # draw ties before waiting so reply timing cannot change the seeded order
         orders: list[list[int]] = [room.speakers.copy() for _ in range(cycles)]
         for order in orders:
             g.rng.shuffle(order)
         for cycle, order in enumerate(orders, 1):
-            timing = dict(room=room.name, cycle=cycle, cycles=cycles)
+            timing: dict[str, str | int] = {
+                "room": room.name, "cycle": cycle, "cycles": cycles}
             round_label = f"{room.name} cycle {cycle}/{cycles}"
             instruction = prompt("bid", **timing)
             replies = await run_parallel(bid(s, instruction, round_label)
                                          for s in room.speakers)
             bids: dict[int, str] = dict(zip(room.speakers, replies))
-            for s in sorted(order, key=lambda n: ("EARLY", "MIDDLE", "LATE")
-                            .index(bids[n])):
-                instruction = prompt("speech", **timing,
-                                     whisper_targets=self.whisper_targets(room, s),
-                                     may_speak=room.floor in (None, s),
-                                     message_char_limit=g.settings.message_char_limit)
-                async with self.chat_locks[s]:
-                    turn = self.turn(s, Speech, instruction,
-                                     activity=f"{round_label} message")
-                    line = await self.decide(turn)
+            for priority in ("EARLY", "MIDDLE", "LATE"):
+                speakers: list[int] = [s for s in order if bids[s] == priority]
+                lines: list[Speech] = await run_parallel(speak(s) for s in speakers)
+                # publish ties in seeded order after everyone in the group finishes
+                for s, line in zip(speakers, lines):
                     self.deliver(room, s, line)
 
     async def day_chat(self, phase: str, floor: int | None = None) -> None:
